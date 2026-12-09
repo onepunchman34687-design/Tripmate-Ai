@@ -1,0 +1,56 @@
+# Local environment files (keep blank examples)
+.env
+.env.*
+!.env.example
+**/.env
+**/.env.*
+!**/.env.example
+
+# Common local secret material
+.aws/
+.ssh/
+.secrets/
+secrets/
+**/secrets/
+**/*credentials*.json
+**/*service-account*.json
+**/api_key*
+**/api-key*
+**/apikey*
+*.pem
+*.key
+
+# JavaScript dependencies and generated output
+**/node_modules/
+**/dist/
+**/build/
+**/.vite/
+**/coverage/
+*.tsbuildinfo
+
+# Python environments and generated files
+**/.venv/
+**/venv/
+**/env/
+**/__pycache__/
+**/.pytest_cache/
+*.py[cod]
+
+# Local databases
+*.db
+*.sqlite
+*.sqlite3
+**/local.db
+
+# Tool and agent runtime output
+**/.freebuff/
+**/.github/modernize/.runtime/
+
+# Delivery archives built from this folder
+*.zip
+
+# Editors and operating systems
+.vscode/
+.idea/
+Thumbs.db
+.DS_Store
