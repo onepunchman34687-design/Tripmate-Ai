@@ -9,8 +9,9 @@ def test_default_env_file_is_anchored_to_backend_directory():
     assert BACKEND_ENV_FILE.parent == Path(__file__).resolve().parents[1]
     assert Settings.model_config["env_file"] == BACKEND_ENV_FILE
     defaults = Settings(_env_file=None)
-    assert defaults.gemini_model == "gemini-3.8-flash"
+    assert defaults.gemini_model == "gemini-3.8-flash,gemini-flash-latest"
     assert defaults.groq_models == "openai/gpt-oss-120b,qwen/qwen3.8-27b"
+    assert defaults.ai_timeout_seconds == 60.0
     assert defaults.osrm_base_url == "https://router.project-osrm.org"
     assert defaults.open_meteo_base_url == "https://api.open-meteo.com/v1/forecast"
 

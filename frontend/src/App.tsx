@@ -700,6 +700,9 @@ function App() {
         <DestinationDetailModal
           name={detail.name}
           place={detail.place}
+          startDate={trip.start}
+          endDate={trip.end}
+          travellers={trip.travellers}
           onClose={() => setDetail(null)}
           onPlan={() => {
             startNewTrip(detail.name, detail.place)

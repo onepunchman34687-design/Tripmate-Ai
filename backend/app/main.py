@@ -155,6 +155,7 @@ def health():
             "routing": {"provider": "OSRM", "configured": bool(settings.osrm_base_url)},
             "weather": {"provider": "Open-Meteo", "configured": bool(settings.open_meteo_base_url)},
             "places": {"provider": "OpenStreetMap Overpass", "configured": bool(settings.overpass_base_url)},
+            "photos": {"provider": "Wikimedia Commons", "configured": bool(settings.wikimedia_commons_url)},
         },
     }
 
@@ -191,6 +192,13 @@ def provider_notes():
                 "attribution": "Weather data by Open-Meteo.com (CC BY 4.0)",
                 "usage_policy": "https://open-meteo.com/en/terms",
                 "limit_note": "Public API has fair-use limits and a forecast horizon of about 16 days.",
+            },
+            {
+                "name": "Wikimedia Commons",
+                "role": "Destination and place photos with attribution",
+                "attribution": "Photos by Wikimedia Commons contributors; each photo links to its source page",
+                "usage_policy": "https://commons.wikimedia.org/wiki/Commons:Licensing",
+                "limit_note": "Photos are general destination images unless the page title matches the place. No photo is implied to show a venue when only a general image is found.",
             },
             {
                 "name": "Booking.com, Google Flights, redBus, IRCTC",
@@ -321,3 +329,13 @@ async def nearby_places(
     from .places import nearby_attractions
 
     return await nearby_attractions(latitude, longitude, radius_meters, settings)
+
+
+@app.get("/api/photos/destination")
+async def destination_photos_endpoint(
+    name: str = Query(min_length=2, max_length=120),
+    region: str = Query(default="", max_length=120),
+):
+    from .photos import destination_photos
+
+    return await destination_photos(name, region, settings)

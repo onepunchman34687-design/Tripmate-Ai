@@ -37,6 +37,18 @@ bus, train, and rental links open external search pages only.
   stale route responses are cancelled. Each map part (route, nearby places, weather) can
   fail on its own with a local message; none of them blocks itinerary viewing, editing,
   or saving, and the map stays visible if itinerary generation fails.
+- Interactive destination experience: selecting a destination opens a guide with the destination name, region,
+  selected trip dates, a map with clickable nearby places (attractions, restaurants/cafes, hotels, landmarks),
+  a synchronized place list (selecting a marker or a list item highlights and focuses the same place), and a
+  detail card with the provider name, category, location or address when OpenStreetMap has one, description,
+  source attribution, and OpenStreetMap/website links. Loading, empty, and local error states keep the rest of
+  the page usable when the itinerary, weather, or places service fails.
+- Destination photos from Wikimedia Commons with attribution and source links. Venue photos are shown only
+  when OpenStreetMap has an `image` tag for that place. Otherwise a neutral fallback is shown; destination
+  photos are labelled general and are not presented as pictures of a specific venue.
+- Hotels and activities area with external search links (Booking.com and Google Maps) that use the selected
+  destination, dates, and traveller count where the provider supports them. No live rates or availability are
+  shown because no inventory provider is connected.
 - External travel search links with explicit "not checked" labels.
 
 ## Estimate model and limits
@@ -147,6 +159,7 @@ All are optional except that AI and Supabase features need their own values.
 | `GEO_TIMEOUT_SECONDS`, `GEO_MAX_RETRIES` | Shared timeout and retry budget for public services. |
 | `CACHE_GEOCODE_SECONDS`, `CACHE_WEATHER_SECONDS`, `CACHE_PLACES_SECONDS` | In-memory cache TTLs. |
 | `OSRM_BASE_URL`, `OPEN_METEO_BASE_URL`, `OVERPASS_BASE_URL` | Routing, weather, and places endpoints. |
+| `WIKIMEDIA_COMMONS_URL`, `CACHE_PHOTOS_SECONDS` | Destination photos endpoint and its cache. No private key is needed for Commons. |
 | `BOOKING_HOTELS_URL`, `BOOKING_CARS_URL`, `GOOGLE_FLIGHTS_URL`, `REDBUS_URL`, `IRCTC_URL`, `INDIAN_RAIL_ENQUIRY_URL`, `GOOGLE_MAPS_DIRECTIONS_URL` | External search page URLs. |
 
 ### Frontend environment variables
@@ -198,7 +211,8 @@ with user edits. No new column is needed for itineraries.
 - `GET /api/destinations/reverse?latitude=...&longitude=...`
 - `POST /api/routes/drive`
 - `GET /api/weather/forecast?latitude=...&longitude=...`
-- `GET /api/places/nearby?latitude=...&longitude=...`
+- `GET /api/places/nearby?latitude=...&longitude=...` — places with category, kind, description, address, website, image tag, and OpenStreetMap link when present.
+- `GET /api/photos/destination?name=...&region=...` — Wikimedia Commons destination photos; returns a neutral fallback (no image) on provider failure.
 - `POST /api/travel/search-links`
 
 ## Data sent to external services
@@ -209,7 +223,8 @@ with user edits. No new column is needed for itineraries.
 | OpenStreetMap Nominatim | Search text, or coordinates for reverse lookup | Cached and rate limited. Attribution shown in the UI. |
 | OSRM demo server | Route coordinates | Driving routes only; no traffic or timetable data. |
 | Open-Meteo | Coordinates and optional dates | Forecast horizon is about 16 days. |
-| OpenStreetMap Overpass | Coordinates and radius | Nearby named places. |
+| OpenStreetMap Overpass | Coordinates and radius | Nearby named places (attractions, museums, restaurants/cafes, hotels, historic sites, parks, beaches). Only fields present in OpenStreetMap tags are shown; TripMate does not invent addresses, ratings, hours, or prices. |
+| Wikimedia Commons | Destination name and region text | General destination photos with attribution and source links. No venue photo is implied. |
 | Booking.com, Google Flights, redBus, IRCTC, Google Maps | No request is made by TripMate. Opening a link sends the provider its normal request and may include destination, dates, or traveller count in the URL. | Search pages only. TripMate does not complete bookings. |
 | Supabase | Trip fields, coordinates, itinerary, and edits, tied to the signed-in user | Protected by row-level security. |
 
@@ -267,7 +282,9 @@ No test needs live credentials or network access.
 - Budget estimates are not destination-specific and not live quotes.
 - AI output can be wrong, stale, or generic. It is not verified.
 - No hotel, flight, bus, train, or rental inventory, pricing, or booking API is connected.
-  Train live data is labelled unavailable.
+  Train live data is labelled unavailable. Hotel and activity buttons are external searches only.
+- Place photos exist only where OpenStreetMap has an image tag; most venues show the neutral fallback.
+  Destination photos from Wikimedia Commons are general images, not verified venue photographs.
 - Weather is only available within the provider horizon and only from destination coordinates.
 - Public map, geocoding, routing, and places services can be slow or unavailable.
 - Supabase account flows are implemented in the browser; the backend does not store trips

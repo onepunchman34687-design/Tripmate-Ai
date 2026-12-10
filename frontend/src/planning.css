@@ -1601,3 +1601,387 @@
     font-size: 26px;
   }
 }
+
+/* ---------- Destination experience: synced places, photos, hotels ---------- */
+.destination-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+  margin: 0 0 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  font-size: 11px;
+  color: var(--ink-soft);
+}
+
+.destination-meta span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.destination-detail-note {
+  font-size: 10.5px;
+  line-height: 1.6;
+  color: var(--muted);
+}
+
+.destination-photos,
+.destination-hotels {
+  margin-top: 18px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+
+.destination-photos-head h3,
+.destination-hotels-head h3 {
+  margin: 6px 0 6px;
+  font-family: var(--display);
+  font-size: 22px;
+}
+
+.destination-photos-head p,
+.destination-hotels-head p {
+  max-width: 620px;
+  font-size: 10.5px;
+  line-height: 1.7;
+  color: var(--ink-soft);
+}
+
+.destination-photo-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 10px;
+  margin-top: 10px;
+}
+
+.destination-photo-card {
+  margin: 0;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  overflow: hidden;
+  background: var(--surface);
+}
+
+.destination-photo-card img {
+  display: block;
+  width: 100%;
+  height: 140px;
+  object-fit: cover;
+  background: #eef0e6;
+}
+
+.destination-photo-card figcaption {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 9px 11px;
+  font-size: 10px;
+  line-height: 1.5;
+  color: var(--ink-soft);
+}
+
+.destination-photo-card figcaption span {
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.destination-photo-card figcaption a {
+  color: var(--moss);
+}
+
+.photo-attribution {
+  margin-top: 8px;
+  font-size: 9px;
+  color: var(--muted);
+}
+
+.photo-attribution a {
+  color: var(--moss);
+}
+
+.map-list-hint {
+  font-size: 10px;
+  line-height: 1.6;
+  color: var(--muted);
+}
+
+.place-list {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+
+.place-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+}
+
+.place-item.is-selected {
+  border-color: var(--moss);
+  background: var(--lime-soft);
+}
+
+.place-select {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+  padding: 0;
+}
+
+.place-select strong {
+  font-size: 11.5px;
+}
+
+.place-select small {
+  font-size: 9.5px;
+  color: var(--muted);
+}
+
+.place-select:focus-visible {
+  outline: 2px solid var(--moss);
+  outline-offset: 3px;
+  border-radius: 6px;
+}
+
+.place-detail-card {
+  display: grid;
+  grid-template-columns: 220px 1fr;
+  gap: 14px;
+  margin-top: 12px;
+  padding: 14px;
+  border: 1px solid #dde7cb;
+  border-radius: 16px;
+  background: linear-gradient(140deg, #f4f8ea, #fffdf5);
+}
+
+.place-photo {
+  margin: 0;
+}
+
+.place-photo img {
+  display: block;
+  width: 100%;
+  height: 150px;
+  object-fit: cover;
+  border-radius: 12px;
+  background: #eef0e6;
+}
+
+.place-photo figcaption {
+  margin-top: 6px;
+  font-size: 9px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+
+.place-photo-fallback {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 150px;
+  padding: 14px;
+  border: 1px dashed #c8d6b6;
+  border-radius: 12px;
+  background: #f6f8ee;
+  text-align: center;
+}
+
+.place-photo-fallback > span {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: var(--lime-soft);
+  color: var(--moss);
+  font-family: var(--display);
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.place-photo-fallback p {
+  margin: 0;
+  max-width: 260px;
+  font-size: 10px;
+  line-height: 1.6;
+  color: var(--muted);
+}
+
+.place-detail-body h5 {
+  margin: 4px 0 6px;
+  font-family: var(--display);
+  font-size: 20px;
+}
+
+.place-detail-kind {
+  font-size: 9px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--moss);
+  font-weight: 700;
+}
+
+.place-detail-location {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  color: var(--ink-soft);
+}
+
+.place-detail-body p {
+  font-size: 11px;
+  line-height: 1.65;
+  color: var(--ink-soft);
+}
+
+.place-detail-source {
+  font-size: 9.5px !important;
+  color: var(--muted) !important;
+}
+
+.place-detail-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  margin-top: 8px;
+  font-size: 10.5px;
+}
+
+.place-detail-links a {
+  color: var(--moss);
+}
+
+.destination-hotels-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-top: 10px;
+}
+
+.hotel-search-card {
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+}
+
+.hotel-search-card strong {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12.5px;
+  color: var(--ink);
+}
+
+.hotel-search-card p {
+  margin: 8px 0 10px;
+  font-size: 11px;
+  line-height: 1.65;
+  color: var(--ink-soft);
+}
+
+.hotel-search-card small {
+  display: block;
+  margin-top: 8px;
+  font-size: 9px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+
+.hotel-search-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.hotel-search-actions .button {
+  padding: 9px 13px;
+  font-size: 10.5px;
+}
+
+@media (max-width: 760px) {
+  .place-detail-card {
+    grid-template-columns: 1fr;
+  }
+
+  .destination-hotels-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .place-photo img {
+    height: 180px;
+  }
+}
+
+/* ---------- Improvement round: filters, weather dates, share ---------- */
+.place-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.filter-chip {
+  padding: 6px 12px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--ink-soft);
+  font-size: 10.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.filter-chip:hover {
+  border-color: #c8d6b6;
+}
+
+.filter-chip.is-active {
+  border-color: var(--moss);
+  background: var(--lime-soft);
+  color: var(--moss-deep);
+}
+
+.filter-chip:focus-visible {
+  outline: 2px solid var(--moss);
+  outline-offset: 2px;
+}
+
+.itinerary-share {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin: 14px 0 0;
+}
+
+.itinerary-share .button {
+  padding: 9px 14px;
+  font-size: 11px;
+}
+
+.itinerary-share span {
+  font-size: 10.5px;
+  color: var(--moss);
+}

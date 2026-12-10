@@ -1,7 +1,8 @@
 import { useState } from 'react'
-import { AlertTriangle, Check, Clock3, MapPin, Pencil, Plus, RotateCcw, ShieldAlert, Sparkles, Trash2, Wallet } from 'lucide-react'
+import { AlertTriangle, Check, Clock3, Copy, Download, MapPin, Pencil, Plus, RotateCcw, ShieldAlert, Sparkles, Trash2, Wallet } from 'lucide-react'
 import { formatGeneratedAt, formatMoney } from '../lib/format'
 import type { ItineraryActivity, ItineraryDay, ItineraryProposal } from '../types/travel'
+import { itineraryToText } from '../lib/itineraryText'
 
 type Props = {
   proposal: ItineraryProposal
@@ -25,6 +26,31 @@ export default function ItineraryView({ proposal, onChange, onRegenerateDay, reg
   const [editing, setEditing] = useState<{ day: number; index: number } | null>(null)
   const [draft, setDraft] = useState<ItineraryActivity | null>(null)
   const [editError, setEditError] = useState('')
+  const [shareNote, setShareNote] = useState('')
+
+  async function copyPlan() {
+    const text = itineraryToText(proposal)
+    try {
+      await navigator.clipboard.writeText(text)
+      setShareNote('Plan copied. Paste it anywhere to share it.')
+    } catch {
+      setShareNote('Copy did not work in this browser. Use Download instead.')
+    }
+  }
+
+  function downloadPlan() {
+    const text = itineraryToText(proposal)
+    const blob = new Blob([text], { type: 'text/plain;charset=utf-8' })
+    const url = URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = url
+    link.download = `${proposal.destination.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-tripmate-plan.txt`
+    document.body.appendChild(link)
+    link.click()
+    link.remove()
+    URL.revokeObjectURL(url)
+    setShareNote('Plan file downloaded.')
+  }
 
   function updateDay(dayNumber: number, update: (day: ItineraryDay) => ItineraryDay) {
     onChange({ ...proposal, days: proposal.days.map(day => (day.day_number === dayNumber ? update(day) : day)) })
@@ -104,6 +130,12 @@ export default function ItineraryView({ proposal, onChange, onRegenerateDay, reg
         <small>
           {proposal.duration_days} days · {proposal.model} · generated {formatGeneratedAt(proposal.generated_at)}
         </small>
+      </div>
+
+      <div className="itinerary-share">
+        <button type="button" className="button button-outline" onClick={copyPlan}><Copy size={14} /> Copy plan</button>
+        <button type="button" className="button button-outline" onClick={downloadPlan}><Download size={14} /> Download plan</button>
+        {shareNote && <span role="status">{shareNote}</span>}
       </div>
 
       <div className="itinerary-expenses">

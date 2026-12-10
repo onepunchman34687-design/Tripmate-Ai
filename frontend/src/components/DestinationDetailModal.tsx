@@ -1,17 +1,25 @@
 import { useEffect, useState } from 'react'
-import { MapPin, X } from 'lucide-react'
+import { CalendarDays, MapPin, X } from 'lucide-react'
 import { apiJson } from '../lib/api'
 import type { Place } from '../types/travel'
+import DestinationHotels from './DestinationHotels'
+import DestinationPhotos from './DestinationPhotos'
 import TripMap from './TripMap'
 
 export default function DestinationDetailModal({
   name,
   place: selectedPlace,
+  startDate = '',
+  endDate = '',
+  travellers = 2,
   onClose,
   onPlan,
 }: {
   name: string
   place?: Place | null
+  startDate?: string
+  endDate?: string
+  travellers?: number
   onClose: () => void
   onPlan: () => void
 }) {
@@ -52,6 +60,9 @@ export default function DestinationDetailModal({
     }
   }, [attempt, name, selectedPlace])
 
+  const region = place?.label || name
+  const dateText = startDate && endDate ? `${startDate} to ${endDate}` : 'Dates not selected yet'
+
   return (
     <div
       className="modal-backdrop detail-backdrop"
@@ -70,6 +81,17 @@ export default function DestinationDetailModal({
         <h2 id="destination-detail-title">
           Explore <em>{name}</em>
         </h2>
+        <div className="destination-meta" aria-label="Destination details">
+          <span><MapPin size={13} /> {region}</span>
+          <span><CalendarDays size={13} /> {dateText}</span>
+          <span>{travellers} traveller(s)</span>
+        </div>
+        <p className="destination-detail-note">
+          This page uses map and place data from OpenStreetMap. Some details may be missing or out of date. AI text and links are not verified travel facts.
+        </p>
+
+        <DestinationPhotos name={name} region={region} />
+
         {loading && <p className="map-status">Finding destination coordinates…</p>}
         {error && (
           <div className="map-error" role="alert">
@@ -82,17 +104,26 @@ export default function DestinationDetailModal({
         {place && (
           <>
             <p className="destination-place-label">
-              {place.label || place.name} · {place.latitude.toFixed(3)}, {place.longitude.toFixed(3)}
+              Map centre: {place.label || place.name} · {place.latitude.toFixed(3)}, {place.longitude.toFixed(3)}
             </p>
-            <TripMap key={`${place.latitude}:${place.longitude}`} origin={null} destination={place} startDate="" endDate="" />
+            <TripMap
+              key={`${place.latitude}:${place.longitude}`}
+              origin={null}
+              destination={place}
+              startDate={startDate}
+              endDate={endDate}
+            />
+            <DestinationHotels destination={name} region={place.label || name} startDate={startDate} endDate={endDate} travellers={travellers} />
             <p className="map-attribution-note">
-              Map and place data © OpenStreetMap contributors. Weather by Open-Meteo. Nearby places and weather can be
-              unavailable without affecting trip saving.
+              Map and place data © OpenStreetMap contributors. Weather by Open-Meteo. Photos by Wikimedia Commons contributors when available. Nearby places, weather, and photos can be unavailable without affecting trip saving.
             </p>
             <button className="button button-dark detail-plan" onClick={onPlan}>
               Plan a trip to {name}
             </button>
           </>
+        )}
+        {!place && !loading && !error && (
+          <DestinationHotels destination={name} region={region} startDate={startDate} endDate={endDate} travellers={travellers} />
         )}
       </section>
     </div>

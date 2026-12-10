@@ -178,6 +178,24 @@ async def test_groq_retries_transient_json_validation_error():
 
 
 @pytest.mark.anyio
+async def test_gemini_falls_through_models_on_busy_primary():
+    attempted = []
+
+    async def handler(request: httpx.Request):
+        attempted.append(request.url.path)
+        if len(attempted) == 1:
+            return httpx.Response(503, json={"error": {"message": "mock model busy"}})
+        content = json.dumps(sample_proposal())
+        return httpx.Response(200, json={"candidates": [{"content": {"parts": [{"text": content}]}}]})
+
+    provider = GeminiProvider("test-key", model="busy-flash,backup-flash", max_retries=0, transport=httpx.MockTransport(handler))
+    model, result = await provider.generate(trip_request())
+    assert model == "backup-flash"
+    assert result.destination == "Goa"
+    assert len(attempted) == 2
+
+
+@pytest.mark.anyio
 async def test_retry_limit_is_bounded_and_does_not_use_real_network():
     calls = 0
 
@@ -186,7 +204,7 @@ async def test_retry_limit_is_bounded_and_does_not_use_real_network():
         calls += 1
         return httpx.Response(503, json={"error": "mock unavailable"})
 
-    provider = GeminiProvider("test-key", max_retries=2, transport=httpx.MockTransport(handler))
+    provider = GeminiProvider("test-key", model="only-flash", max_retries=2, transport=httpx.MockTransport(handler))
     with pytest.raises(ProviderError):
         await provider.generate(trip_request())
     assert calls == 3

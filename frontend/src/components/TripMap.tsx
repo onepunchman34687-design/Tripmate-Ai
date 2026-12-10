@@ -7,14 +7,52 @@ import L from 'leaflet'
 import { apiJson } from '../lib/api'
 
 type Coordinates = { lat: number; lon: number }
-type PlaceKind = 'hotel' | 'restaurant' | 'attraction' | 'place'
-type MapPlace = { name: string; lat: number; lon: number; kind: PlaceKind; source?: string }
+type PlaceKind = 'hotel' | 'restaurant' | 'attraction'
+type MapPlace = { id?: string; name: string; lat: number; lon: number; kind: PlaceKind; category?: string; description?: string; address?: string | null; website?: string | null; imageUrl?: string | null; osmUrl?: string | null }
+
+function placeId(place: MapPlace): string {
+  return place.id ?? `${place.name}-${place.lat}-${place.lon}`
+}
 type WeatherDay = { date: string; temp_max_c: number; temp_min_c: number; condition: string; precipitation_chance: number; wind_kph: number }
 type PlaceLike = Coordinates | { latitude: number; longitude: number; name?: string; label?: string | null }
 
 const startIcon = L.divIcon({ className: 'trip-map-marker start', html: '<span>A</span>', iconSize: [30, 30], iconAnchor: [15, 15] })
 const endIcon = L.divIcon({ className: 'trip-map-marker end', html: '<span>B</span>', iconSize: [30, 30], iconAnchor: [15, 15] })
 const attractionIcon = L.divIcon({ className: 'trip-map-marker attraction', html: '<span>•</span>', iconSize: [22, 22], iconAnchor: [11, 11] })
+
+const selectedPlaceIcon = L.divIcon({ className: 'trip-map-marker selected', html: '<span>●</span>', iconSize: [30, 30], iconAnchor: [15, 15] })
+
+function FocusSelected({ place }: { place: MapPlace | null }) {
+  const map = useMap()
+  const key = place ? `${place.name}|${place.lat},${place.lon}` : ''
+  const last = useRef('')
+  useEffect(() => {
+    if (!place || last.current === key) return
+    last.current = key
+    map.setView([place.lat, place.lon], Math.max(map.getZoom(), 12), { animate: true })
+  }, [key, map, place])
+  return null
+}
+
+function PlacePhoto({ place, fallbackLabel }: { place: MapPlace; fallbackLabel: string }) {
+  const [failedFor, setFailedFor] = useState<string | null>(null)
+  const photoKey = `${place.name}|${place.imageUrl ?? ''}`
+  const failed = failedFor === photoKey
+  if (place.imageUrl && !failed) {
+    return (
+      <figure className="place-photo">
+        <img src={place.imageUrl} alt={`Photo from OpenStreetMap for ${place.name}`} loading="lazy" onError={() => setFailedFor(photoKey)} />
+        <figcaption>Photo from OpenStreetMap tags for this place. Check the source page for licence details.</figcaption>
+      </figure>
+    )
+  }
+  return (
+    <div className="place-photo-fallback" role="img" aria-label={fallbackLabel}>
+      <span>{place.name?.slice(0, 1) || '•'}</span>
+      <p>No venue photo is available for this place. TripMate does not use an unrelated image as if it showed this venue.</p>
+    </div>
+  )
+}
 
 type Props = {
   origin: PlaceLike | null
@@ -88,8 +126,14 @@ export default function TripMap(props: Props) {
   const [placesError, setPlacesError] = useState('')
   const [weather, setWeather] = useState<WeatherDay[]>([])
   const [weatherError, setWeatherError] = useState('')
+  const startDate = props.startDate ?? ''
+  const endDate = props.endDate ?? ''
+  const hasTripDates = /^\d{4}-\d{2}-\d{2}$/.test(startDate) && /^\d{4}-\d{2}-\d{2}$/.test(endDate) && startDate <= endDate
   const [manual, setManual] = useState('')
   const [manualBusy, setManualBusy] = useState(false)
+  const [selectedId, setSelectedId] = useState<string | null>(null)
+  const [placesLoading, setPlacesLoading] = useState(false)
+  const [kindFilter, setKindFilter] = useState<'all' | PlaceKind>('all')
 
   const destinationPosition = useMemo<LatLngExpression | null>(() => destination ? [destination.lat, destination.lon] : null, [destination])
   const originPosition = useMemo<LatLngExpression | null>(() => origin ? [origin.lat, origin.lon] : null, [origin])
@@ -151,6 +195,9 @@ export default function TripMap(props: Props) {
     setTrackedDestinationKey(destinationKey)
     setPlaces([])
     setPlacesError('')
+    setSelectedId(null)
+    setKindFilter('all')
+    setPlacesLoading(Boolean(destination))
     setWeather([])
     setWeatherError('')
   }
@@ -159,16 +206,31 @@ export default function TripMap(props: Props) {
     if (!destination) return
     const controller = new AbortController()
 
-    apiJson<{ results?: Array<{ name: string; latitude: number; longitude: number; category?: string }> }>(
+    apiJson<{ results?: Array<{ id?: string; name: string; latitude: number; longitude: number; category?: string; kind?: string; description?: string; address?: string | null; website?: string | null; image_url?: string | null; osm_url?: string | null }> }>(
       `/api/places/nearby?latitude=${destination.lat}&longitude=${destination.lon}`,
       { signal: controller.signal },
       12000,
     )
       .then(data => {
         if (controller.signal.aborted) return
-        setPlaces((data.results ?? []).map(item => ({ name: item.name, lat: item.latitude, lon: item.longitude, kind: 'attraction' as const, source: item.category })))
+        const mapped: MapPlace[] = (data.results ?? []).map(item => ({
+          id: item.id || `${item.name}-${item.latitude}-${item.longitude}`,
+          name: item.name,
+          lat: item.latitude,
+          lon: item.longitude,
+          kind: item.kind === 'hotel' || item.kind === 'restaurant' ? item.kind : 'attraction',
+          category: item.category,
+          description: item.description,
+          address: item.address ?? null,
+          website: item.website ?? null,
+          imageUrl: item.image_url ?? null,
+          osmUrl: item.osm_url ?? null,
+        }))
+        setPlaces(mapped)
+        if (mapped[0]) setSelectedId(mapped[0].id ?? null)
       })
       .catch(() => { if (!controller.signal.aborted) setPlacesError('Could not load nearby attractions. The route map is still available.') })
+      .finally(() => { if (!controller.signal.aborted) setPlacesLoading(false) })
     return () => controller.abort()
   }, [destination])
 
@@ -177,7 +239,7 @@ export default function TripMap(props: Props) {
     const controller = new AbortController()
 
     apiJson<{ daily?: { time?: string[]; temperature_2m_max?: number[]; temperature_2m_min?: number[]; weather_code?: number[]; precipitation_probability_max?: Array<number | null>; wind_speed_10m_max?: number[] } }>(
-      `/api/weather/forecast?latitude=${destination.lat}&longitude=${destination.lon}`,
+      `/api/weather/forecast?latitude=${destination.lat}&longitude=${destination.lon}${hasTripDates ? `&start_date=${startDate}&end_date=${endDate}` : ''}`,
       { signal: controller.signal },
       12000,
     )
@@ -196,7 +258,7 @@ export default function TripMap(props: Props) {
       })
       .catch(() => { if (!controller.signal.aborted) setWeatherError('Could not load weather for the destination. The route map is still available.') })
     return () => controller.abort()
-  }, [days, destination])
+  }, [days, destination, hasTripDates, startDate, endDate])
 
   const fitPoints = useMemo<LatLngExpression[]>(() => {
     const base: LatLngExpression[] = []
@@ -217,7 +279,7 @@ export default function TripMap(props: Props) {
         12000,
       )
       const first = data.results?.[0]
-      if (first) setPlaces(current => [{ name: first.name, lat: first.latitude, lon: first.longitude, kind: 'attraction' }, ...current.filter(item => item.name !== first.name)])
+      if (first) { const added: MapPlace = { id: 'manual-' + first.name, name: first.name, lat: first.latitude, lon: first.longitude, kind: 'attraction' }; setPlaces(current => [added, ...current.filter(item => item.name !== first.name)]); setKindFilter('all'); setSelectedId(placeId(added)) }
     } catch {
       setPlacesError('Could not add that place to the map. Try a clearer name or select it from suggestions.')
     } finally {
@@ -226,7 +288,16 @@ export default function TripMap(props: Props) {
     }
   }
 
-  const kindLabel = (kind: PlaceKind | undefined) => ({ hotel: 'Hotel area', restaurant: 'Food', attraction: 'Attraction', place: 'Place' })[kind ?? 'attraction']
+  const kindLabel = (kind: PlaceKind | undefined) => ({ hotel: 'Hotel', restaurant: 'Restaurant / cafe', attraction: 'Attraction' })[kind ?? 'attraction']
+  const visiblePlaces = kindFilter === 'all' ? places : places.filter(place => place.kind === kindFilter)
+  // The detail card only ever shows a place the filter still shows.
+  const selectedPlace = visiblePlaces.find(place => placeId(place) === selectedId) ?? visiblePlaces[0] ?? null
+  const selectPlace = (place: MapPlace) => setSelectedId(placeId(place))
+  const changeFilter = (value: 'all' | PlaceKind) => {
+    setKindFilter(value)
+    const next = value === 'all' ? places : places.filter(place => place.kind === value)
+    setSelectedId(next[0] ? placeId(next[0]) : null)
+  }
 
   return (
     <section className="trip-map-section" aria-labelledby="trip-map-heading">
@@ -255,14 +326,18 @@ export default function TripMap(props: Props) {
         {origin && <CircleMarker center={[origin.lat, origin.lon]} radius={7} pathOptions={{ color: '#174d3f', fillColor: '#f4fff9', weight: 2 }} />}
         {route.length >= 2 && <Polyline positions={route} pathOptions={{ color: '#174d3f', weight: 5, opacity: 0.9 }} />}
         {!route.length && originPosition && destinationPosition && <Polyline positions={[originPosition, destinationPosition]} pathOptions={{ color: '#174d3f', weight: 3, dashArray: '6 8', opacity: 0.7 }} />}
-        {places.map(place => (
-          <Marker key={`${place.name}-${place.lat}-${place.lon}`} position={[place.lat, place.lon]} icon={attractionIcon}>
-            <Popup>
-              <b>{place.name}</b><br />{kindLabel(place.kind)}{place.source ? ` · ${place.source}` : ''}<br />
-              <a href={`https://www.openstreetmap.org/?mlat=${place.lat}&mlon=${place.lon}#map=15/${place.lat}/${place.lon}`} target="_blank" rel="noreferrer">Open in OpenStreetMap</a>
-            </Popup>
-          </Marker>
-        ))}
+        {visiblePlaces.map(place => {
+          const isSelected = selectedPlace != null && placeId(place) === placeId(selectedPlace)
+          return (
+            <Marker key={placeId(place)} position={[place.lat, place.lon]} icon={isSelected ? selectedPlaceIcon : attractionIcon} eventHandlers={{ click: () => selectPlace(place) }}>
+              <Popup>
+                <b>{place.name}</b><br />{kindLabel(place.kind)}{place.category ? ` \u00b7 ${place.category}` : ''}<br />
+                <a href={place.osmUrl || `https://www.openstreetmap.org/?mlat=${place.lat}&mlon=${place.lon}#map=15/${place.lat}/${place.lon}`} target="_blank" rel="noreferrer">Open in OpenStreetMap</a>
+              </Popup>
+            </Marker>
+          )
+        })}
+        <FocusSelected place={selectedPlace} />
         <FitPlaces points={fitPoints} />
       </MapContainer>
 
@@ -282,17 +357,50 @@ export default function TripMap(props: Props) {
 
       <div className="map-nearby-list">
         <h4>Nearby places</h4>
+        <p className="map-list-hint">Select a marker on the map or a place in this list. Both views highlight the same place.</p>
+        <div className="place-filters" role="group" aria-label="Filter nearby places by type">
+          {([['all', 'All'], ['attraction', 'Attractions'], ['restaurant', 'Food'], ['hotel', 'Hotels']] as const).map(([value, label]) => (
+            <button key={value} type="button" className={kindFilter === value ? 'filter-chip is-active' : 'filter-chip'} aria-pressed={kindFilter === value} onClick={() => changeFilter(value)}>{label}</button>
+          ))}
+        </div>
+        {placesLoading && <p role="status">Loading nearby places…</p>}
         {placesError && <p className="route-map-note" role="status">{placesError}</p>}
-        {places.length ? (
-          <ul>
-            {places.slice(0, 8).map(place => (
-              <li key={`${place.name}-${place.lat}`}>
-                <span>{place.name}</span><small>{kindLabel(place.kind)}</small>
-                <a href={`https://www.openstreetmap.org/?mlat=${place.lat}&mlon=${place.lon}#map=15/${place.lat}/${place.lon}`} target="_blank" rel="noreferrer" aria-label={`Open ${place.name} in OpenStreetMap`}>Open <ExternalLink size={12} /></a>
-              </li>
-            ))}
+        {visiblePlaces.length ? (
+          <ul className="place-list" aria-label="Nearby places list">
+            {visiblePlaces.map(place => {
+              const id = placeId(place)
+              const isSelected = selectedPlace != null && id === placeId(selectedPlace)
+              return (
+                <li key={id} className={isSelected ? 'place-item is-selected' : 'place-item'}>
+                  <button type="button" className="place-select" aria-pressed={isSelected} onClick={() => selectPlace(place)}>
+                    <strong>{place.name}</strong>
+                    <small>{kindLabel(place.kind)}{place.category ? ` · ${place.category.replace(/_/g, ' ')}` : ''}</small>
+                  </button>
+                  <a href={place.osmUrl || `https://www.openstreetmap.org/?mlat=${place.lat}&mlon=${place.lon}#map=15/${place.lat}/${place.lon}`} target="_blank" rel="noreferrer" aria-label={`Open ${place.name} in OpenStreetMap`}>Open <ExternalLink size={12} /></a>
+                </li>
+              )
+            })}
           </ul>
-        ) : !placesError && <p>Nearby attractions will appear here when available.</p>}
+        ) : !placesError && !placesLoading && <p>{kindFilter === 'all' ? 'No nearby places were returned for these coordinates. Try a wider search or add a named place above.' : 'No places of this type were returned. Choose All to see every place.'}</p>}
+        {selectedPlace && (
+          <article className="place-detail-card" aria-live="polite" aria-label={`Details for ${selectedPlace.name}`}>
+            <PlacePhoto place={selectedPlace} fallbackLabel={`No venue photo available for ${selectedPlace.name}`} />
+            <div className="place-detail-body">
+              <span className="place-detail-kind">{kindLabel(selectedPlace.kind)}{selectedPlace.category ? ` · ${selectedPlace.category.replace(/_/g, ' ')}` : ''}</span>
+              <h5>{selectedPlace.name}</h5>
+              <p className="place-detail-location">
+                <MapPin size={13} /> {selectedPlace.address || `${selectedPlace.lat.toFixed(4)}, ${selectedPlace.lon.toFixed(4)}`}
+              </p>
+              <p>{selectedPlace.description || 'OpenStreetMap has no description for this place. TripMate does not invent venue facts.'}</p>
+              <p className="place-detail-source">Source: OpenStreetMap · © OpenStreetMap contributors</p>
+              <div className="place-detail-links">
+                <a href={selectedPlace.osmUrl || `https://www.openstreetmap.org/?mlat=${selectedPlace.lat}&mlon=${selectedPlace.lon}#map=15/${selectedPlace.lat}/${selectedPlace.lon}`} target="_blank" rel="noreferrer">View on OpenStreetMap <ExternalLink size={12} /></a>
+                {selectedPlace.website && <a href={selectedPlace.website} target="_blank" rel="noreferrer">Provider website <ExternalLink size={12} /></a>}
+                {props.onAddAttraction && <button type="button" className="text-link" onClick={() => props.onAddAttraction?.({ title: selectedPlace.name, location: selectedPlace.address || selectedPlace.name })}>Add to itinerary</button>}
+              </div>
+            </div>
+          </article>
+        )}
         {attractionLabels.length > 0 && <p className="map-itinerary-attractions">Planned stops: {attractionLabels.join(', ')}</p>}
       </div>
 
@@ -301,7 +409,7 @@ export default function TripMap(props: Props) {
         {weatherError && <p role="status">{weatherError}</p>}
         {weather.length ? (
           <ul>
-            {weather.slice(0, Math.min(days, 7)).map(day => (
+            {(hasTripDates ? weather.filter(day => day.date >= startDate && day.date <= endDate) : weather.slice(0, Math.min(days, 7))).map(day => (
               <li key={day.date}>
                 <span><CalendarDays size={13} /> {day.date}</span>
                 <b>{Math.round(day.temp_max_c)}° / {Math.round(day.temp_min_c)}°</b>
@@ -310,7 +418,7 @@ export default function TripMap(props: Props) {
             ))}
           </ul>
         ) : !weatherError && <p>Weather will appear here when the service returns it.</p>}
-        <p className="map-weather-note">{travellers} traveller(s) · weather is a forecast, not a guarantee.</p>
+        <p className="map-weather-note">{hasTripDates ? `Forecast for ${startDate} to ${endDate}. ` : 'Forecast for the next days. '}{travellers} traveller(s) · weather is a forecast, not a guarantee.</p>
       </div>
 
       <div className="map-route-actions">

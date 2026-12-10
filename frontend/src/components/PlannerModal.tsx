@@ -5,6 +5,7 @@ import BudgetEstimateCard from './BudgetEstimateCard'
 import DestinationSearch from './DestinationSearch'
 import ItineraryView from './ItineraryView'
 import TravelSearchLinks from './TravelSearchLinks'
+import DestinationHotels from './DestinationHotels'
 import TripMap from './TripMap'
 import { CURRENCIES, TRAVEL_STYLES } from '../types/travel'
 import type { BudgetEstimate, ItineraryProposal, TripDraft } from '../types/travel'
@@ -315,6 +316,16 @@ export default function PlannerModal({
                   : 'Choose a starting point and a destination from the search results. The map and driving route will appear before you generate an itinerary.'}
             </p>
           </section>
+        )}
+
+        {trip.destination.trim() && (
+          <DestinationHotels
+            destination={trip.destination}
+            region={trip.destinationCoords?.label}
+            startDate={trip.start}
+            endDate={trip.end}
+            travellers={trip.travellers}
+          />
         )}
 
         <TravelSearchLinks trip={trip} />

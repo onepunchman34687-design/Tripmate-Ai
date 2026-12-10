@@ -63,11 +63,17 @@ async def test_osrm_route_converts_lat_lon_to_provider_lon_lat(monkeypatch):
 @pytest.mark.anyio
 async def test_overpass_maps_named_places_to_coordinates(monkeypatch):
     requests = []
-    payload = {"elements": [{"type": "way", "id": 123, "center": {"lat": 26.92, "lon": 75.82}, "tags": {"name": "City Palace", "tourism": "attraction"}}]}
+    payload = {"elements": [{"type": "way", "id": 123, "center": {"lat": 26.92, "lon": 75.82}, "tags": {"name": "City Palace", "tourism": "museum", "description": "City palace museum.", "addr:city": "Jaipur", "website": "https://example.org/palace", "image": "https://upload.wikimedia.org/palace.jpg"}}]}
     monkeypatch.setattr(places.httpx, "AsyncClient", lambda **_kwargs: FakeClient(payload, requests))
     result = await places.nearby_attractions(26.91, 75.79)
     assert result["results"][0]["name"] == "City Palace"
     assert result["results"][0]["latitude"] == 26.92
+    assert result["results"][0]["category"] == "museum"
+    assert result["results"][0]["kind"] == "attraction"
+    assert result["results"][0]["address"] == "Jaipur"
+    assert result["results"][0]["website"] == "https://example.org/palace"
+    assert result["results"][0]["image_url"] == "https://upload.wikimedia.org/palace.jpg"
+    assert result["results"][0]["osm_url"] == "https://www.openstreetmap.org/way/123"
     assert "OpenStreetMap" in requests[0][2]["headers"]["User-Agent"]
 
 

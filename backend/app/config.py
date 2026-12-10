@@ -68,10 +68,10 @@ class Settings(BaseSettings):
 
     # AI providers. Keys are optional; without them itinerary generation fails closed.
     gemini_api_key: str | None = None
-    gemini_model: str = "gemini-3.8-flash"
+    gemini_model: str = "gemini-3.8-flash,gemini-flash-latest"
     groq_api_key: str | None = None
     groq_models: str = "openai/gpt-oss-120b,qwen/qwen3.8-27b"
-    ai_timeout_seconds: float = Field(default=30.0, gt=0, le=120)
+    ai_timeout_seconds: float = Field(default=60.0, gt=0, le=120)
     ai_max_retries: int = Field(default=1, ge=0, le=3)
     # Which AI provider a request may use. A browser may override this per request.
     ai_provider: Literal["auto", "gemini", "groq"] = "auto"
@@ -94,6 +94,8 @@ class Settings(BaseSettings):
     osrm_base_url: str = "https://router.project-osrm.org"
     open_meteo_base_url: str = "https://api.open-meteo.com/v1/forecast"
     overpass_base_url: str = "https://overpass-api.de/api/interpreter"
+    wikimedia_commons_url: str = "https://commons.wikimedia.org/w/api.php"
+    cache_photos_seconds: int = Field(default=3600, ge=0, le=86400)
 
     # External search pages. These are links only; no inventory API is configured.
     booking_hotels_url: str = "https://www.booking.com/searchresults.html"
