@@ -2035,7 +2035,7 @@
   border: 1px solid var(--border);
   border-radius: 10px;
   padding: 10px;
-  background: var(--bg);
+  background: var(--paper);
 }
 
 .hotel-result-main strong { font-size: 13px; color: var(--ink); }
@@ -2077,7 +2077,7 @@
   padding: 4px 8px;
   border-radius: 8px;
   border: 1px solid var(--border);
-  background: var(--bg);
+  background: var(--paper);
   color: var(--ink);
 }
 
@@ -2094,7 +2094,7 @@
   padding: 6px 10px;
   border-radius: 8px;
   border: 1px solid var(--border);
-  background: var(--bg);
+  background: var(--paper);
   color: var(--ink);
 }
 
@@ -2151,7 +2151,7 @@
   padding: 6px 12px;
   border-radius: 8px;
   border: 1px solid var(--border);
-  background: var(--bg);
+  background: var(--paper);
   color: var(--ink);
   cursor: pointer;
 }
@@ -2186,12 +2186,12 @@
   padding: 6px 12px;
   border-radius: 999px;
   border: 1px solid var(--border);
-  background: var(--bg);
+  background: var(--paper);
   color: var(--ink);
   cursor: pointer;
 }
 .preference-chip.is-active {
   background: var(--ink);
-  color: var(--bg);
+  color: var(--paper);
   border-color: var(--ink);
 }

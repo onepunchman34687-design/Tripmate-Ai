@@ -97,7 +97,6 @@ export const PREFERENCE_PLACES: PreferencePlace[] = [
   P('Rann of Kutch', 'Gujarat', ['Gujarat'], 'Desert & Unique Landscapes'),
   P('Thar Desert', 'Rajasthan', ['Rajasthan'], 'Desert & Unique Landscapes'),
   P('Jaisalmer Sand Dunes', 'Rajasthan', ['Rajasthan'], 'Desert & Unique Landscapes'),
-  P('Valley of Flowers', 'Uttarakhand', ['Uttarakhand'], 'Desert & Unique Landscapes'),
   P('Lonar Crater Lake', 'Maharashtra', ['Maharashtra'], 'Desert & Unique Landscapes'),
   P('Living Root Bridges', 'Meghalaya', ['Meghalaya'], 'Desert & Unique Landscapes'),
   P('Barren Island Volcano', 'Andaman Islands', ['Andaman and Nicobar Islands'], 'Desert & Unique Landscapes'),
