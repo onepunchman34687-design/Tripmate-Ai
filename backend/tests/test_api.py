@@ -37,30 +37,24 @@ def test_travel_search_links_reject_incomplete_dates():
     assert response.status_code == 422
 
 
-def test_health_reports_configured_ai_and_supabase(monkeypatch):
+def test_health_reports_configured_groq_and_database(monkeypatch):
     from app import main
     from app.config import Settings
 
     monkeypatch.setattr(main, "settings", Settings(
         _env_file=None,
-        gemini_api_key="test-gemini-key",
-        groq_api_key=None,
-        supabase_url="https://example.supabase.co",
-        supabase_anon_key="test-publishable-key",
+        groq_api_key="test-groq-key",
+        aviationstack_api_key="test-aviation-key",
+        tavily_api_key="test-tavily-key",
+        database_url="postgresql://postgres:postgres@localhost:5432/tripmate",
     ))
     result = client.get("/api/health").json()
     assert result["ai_configured"] is True
-    assert result["supabase_configured"] is True
-
-
-def test_health_reports_ai_when_only_groq_is_configured(monkeypatch):
-    from app import main
-    from app.config import Settings
-
-    monkeypatch.setattr(main, "settings", Settings(_env_file=None, gemini_api_key=None, groq_api_key="test-groq-key"))
-    result = client.get("/api/health").json()
-    assert result["ai_configured"] is True
-    assert result["supabase_configured"] is False
+    assert result["database_configured"] is True
+    assert result["checks"]["ai"]["providers"] == ["Groq"]
+    assert result["checks"]["flights"]["configured"] is True
+    assert result["checks"]["research"]["configured"] is True
+    assert "supabase_configured" not in result
 
 
 def test_budget_is_deterministic_and_has_provenance():
@@ -86,7 +80,7 @@ def test_provider_failure_returns_safe_502(monkeypatch):
     from app import main
     from app.llm import AIServiceError
 
-    async def failing_generate(_request, _settings):
+    async def failing_generate(_request, _settings, **_kwargs):
         raise AIServiceError("providers failed")
 
     monkeypatch.setattr(main, "generate_itinerary", failing_generate)
@@ -101,14 +95,14 @@ def test_health_and_provider_notes_expose_no_secret_values(monkeypatch):
 
     monkeypatch.setattr(main, "settings", Settings(
         _env_file=None,
-        gemini_api_key="secret-gemini-value",
         groq_api_key="secret-groq-value",
-        supabase_anon_key="secret-publishable-value",
-        supabase_url="https://example.supabase.co",
+        aviationstack_api_key="secret-aviation-value",
+        tavily_api_key="secret-tavily-value",
+        database_url="postgresql://user:secret@localhost:5432/tripmate",
     ))
     health = client.get("/api/health")
     assert health.status_code == 200
-    assert health.json()["checks"]["ai"]["providers"] == ["Gemini", "Groq"]
+    assert "Groq" in health.json()["checks"]["ai"]["providers"]
     assert "secret" not in health.text
     providers = client.get("/api/providers")
     assert providers.status_code == 200
@@ -120,7 +114,7 @@ def test_planner_reports_ai_unavailable_without_provider_keys(monkeypatch):
     from app import main
     from app.config import Settings
 
-    monkeypatch.setattr(main, "settings", Settings(_env_file=None, gemini_api_key=None, groq_api_key=None))
+    monkeypatch.setattr(main, "settings", Settings(_env_file=None, groq_api_key=None))
     response = client.post("/api/planner/proposals", json={"origin": "Pune", "destination": "Goa", "budget": 12000})
     assert response.status_code == 503
     assert "not configured" in response.json()["detail"]
@@ -129,7 +123,7 @@ def test_planner_reports_ai_unavailable_without_provider_keys(monkeypatch):
 def test_itinerary_endpoint_returns_mocked_structured_proposal(monkeypatch):
     from app import main
 
-    async def mocked_generate(_request, _settings):
+    async def mocked_generate(_request, _settings, **_kwargs):
         return {
             "destination": "Goa", "overview": "A mock validated itinerary response.",
             "duration_days": 1, "days": [{"day_number": 1, "title": "Coast day", "activities": [], "food_recommendations": [], "travel_suggestion": "Check local conditions."}],
@@ -215,6 +209,51 @@ def test_destination_search_returns_only_provider_coordinates(monkeypatch):
     response = client.get("/api/destinations/search", params={"q": "Jaipur"})
     assert response.status_code == 200
     assert response.json()["results"][0]["latitude"] == 26.91
+
+
+def test_trips_endpoints_use_local_storage_without_database(monkeypatch):
+    from app import main
+    from app.config import Settings
+
+    monkeypatch.setattr(main, "settings", Settings(_env_file=None, database_url=None))
+    listed = client.get("/api/trips")
+    assert listed.status_code == 200
+    assert listed.json()["storage"] == "local"
+    assert listed.json()["trips"] == []
+    assert client.post("/api/trips", json={
+        "from": "Pune", "destination": "Goa", "budget": 12000,
+    }).status_code == 503
+    assert client.delete("/api/trips/example").status_code == 503
+
+
+def test_flight_search_reports_503_without_aviationstack_key(monkeypatch):
+    from app import main
+    from app.config import Settings
+
+    monkeypatch.setattr(main, "settings", Settings(_env_file=None, aviationstack_api_key=None))
+    response = client.get("/api/flights/search", params={"departure_iata": "DEL", "arrival_iata": "GOI"})
+    assert response.status_code == 503
+    assert "AviationStack" in response.json()["detail"]
+
+
+def test_travel_research_reports_503_without_tavily_key(monkeypatch):
+    from app import main
+    from app.config import Settings
+
+    monkeypatch.setattr(main, "settings", Settings(_env_file=None, tavily_api_key=None))
+    response = client.get("/api/research/travel", params={"query": "hotels in Goa"})
+    assert response.status_code == 503
+    assert "Tavily" in response.json()["detail"]
+
+
+def test_checkpoints_report_503_without_database(monkeypatch):
+    from app import main
+    from app.config import Settings
+
+    monkeypatch.setattr(main, "settings", Settings(_env_file=None, database_url=None))
+    response = client.post("/api/planner/checkpoints", json={"thread_id": "trip-1", "state": {"day": 1}})
+    assert response.status_code == 503
+    assert client.get("/api/planner/checkpoints/trip-1").status_code == 503
 
 
 def test_destination_reverse_endpoint(monkeypatch):

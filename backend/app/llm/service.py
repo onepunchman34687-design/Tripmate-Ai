@@ -1,13 +1,12 @@
 import logging
 from datetime import datetime, timezone
-from typing import Literal
 
 from ..config import Settings
-from ..schemas import BudgetRequest, ItineraryProposal, TripRequest
+from ..schemas import BudgetRequest, TripRequest
 from ..services import calculate_budget
 from .base import AIConfigurationError, AIServiceError, LLMProvider, ProviderError, trip_duration
-from .gemini import GeminiProvider
 from .groq import GroqProvider
+from .vertex import VertexAIProvider, load_vertex_credentials
 
 logger = logging.getLogger(__name__)
 
@@ -18,7 +17,7 @@ class ItineraryService:
 
     async def generate(self, trip: TripRequest, *, focus_day: int | None = None) -> dict:
         if not self.providers:
-            raise AIConfigurationError("No AI provider credentials are configured")
+            raise AIConfigurationError("No Groq API key is configured")
         days = trip_duration(trip)
         failures: list[str] = []
         for provider in self.providers:
@@ -88,24 +87,28 @@ def configured_providers(
     settings: Settings,
     *,
     transport=None,
-    request_provider: Literal["auto", "gemini", "groq"] | None = None,
-    gemini_key: str | None = None,
     groq_key: str | None = None,
 ) -> list[LLMProvider]:
-    mode = request_provider or "auto"
     options = {
         "timeout": settings.ai_timeout_seconds,
         "max_retries": settings.ai_max_retries,
         "transport": transport,
     }
     providers: list[LLMProvider] = []
-    # A key from this request wins. If this request has no key, use the server key.
-    # These values are local to this call. They are not put on the shared settings.
-    selected_gemini_key = _clean_key(gemini_key) or _clean_key(settings.gemini_api_key)
+    credentials = load_vertex_credentials(settings)
+    if credentials is not None:
+        providers.append(
+            VertexAIProvider(
+                project=settings.google_cloud_project,
+                location=settings.vertex_ai_location,
+                model=settings.vertex_ai_model,
+                credentials=credentials,
+                **options,
+            )
+        )
+    # A Groq key from this request wins. If this request has no key, use the server key.
     selected_groq_key = _clean_key(groq_key) or _clean_key(settings.groq_api_key)
-    if mode in {"auto", "gemini"} and selected_gemini_key:
-        providers.append(GeminiProvider(selected_gemini_key, model=settings.gemini_model, **options))
-    if mode in {"auto", "groq"} and selected_groq_key:
+    if selected_groq_key:
         providers.append(GroqProvider(selected_groq_key, models=settings.groq_models, **options))
     return providers
 
@@ -116,19 +119,12 @@ async def generate_itinerary(
     *,
     providers: list[LLMProvider] | None = None,
     focus_day: int | None = None,
-    request_provider: Literal["auto", "gemini", "groq"] | None = None,
-    gemini_key: str | None = None,
     groq_key: str | None = None,
 ) -> dict:
     active = (
         providers
         if providers is not None
-        else configured_providers(
-            settings,
-            request_provider=request_provider,
-            gemini_key=gemini_key,
-            groq_key=groq_key,
-        )
+        else configured_providers(settings, groq_key=groq_key)
     )
     return await ItineraryService(active).generate(trip, focus_day=focus_day)
 

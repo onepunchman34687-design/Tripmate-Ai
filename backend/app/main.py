@@ -7,7 +7,11 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field, model_validator
 
 from .config import get_settings
+from .db import DatabaseUnavailable, delete_trip, get_checkpoint, list_trips, save_checkpoint, upsert_trip
+from .flights import FlightServiceError, search_flights
 from .llm import AIConfigurationError, AIServiceError, generate_itinerary
+from .llm.vertex import load_vertex_credentials
+from .research import ResearchServiceError, research_travel
 from .schemas import BudgetRequest, Currency, SavedTripDraft, TripRequest
 from .services import calculate_budget
 
@@ -29,8 +33,8 @@ app.add_middleware(
     allow_origins=settings.cors_origins,
     allow_origin_regex=r"^http://(localhost|127\.0\.0\.1)(:\d+)?$" if use_local_dev_origin_regex else None,
     allow_credentials=True,
-    allow_methods=["GET", "POST", "OPTIONS"],
-    allow_headers=["Authorization", "Content-Type", "X-Gemini-Api-Key", "X-Groq-Api-Key"],
+    allow_methods=["GET", "POST", "DELETE", "OPTIONS"],
+    allow_headers=["Authorization", "Content-Type", "X-Groq-Api-Key"],
     max_age=600,
 )
 
@@ -140,17 +144,22 @@ def travel_search_links(request: TravelSearchRequest):
 @app.get("/api/health")
 def health():
     """Operator status. Never exposes credentials or secret values."""
+    vertex_credentials = load_vertex_credentials(settings)
+    ai_providers = (["Vertex AI"] if vertex_credentials is not None else []) + (["Groq"] if settings.groq_api_key else [])
     return {
         "status": "ok",
         "service": "tripmate-api",
         "version": settings.app_version,
         "environment": settings.environment,
         "timestamp": datetime.now(timezone.utc).isoformat(),
-        "ai_configured": bool(settings.ai_provider_names),
-        "supabase_configured": settings.supabase_configured,
+        "ai_configured": bool(ai_providers),
+        "database_configured": settings.database_configured,
         "checks": {
-            "ai": {"configured": bool(settings.ai_provider_names), "providers": settings.ai_provider_names},
-            "supabase": {"configured": settings.supabase_configured},
+            "ai": {"providers": ai_providers, "configured": bool(ai_providers), "groq_models": settings.groq_models.split(",")},
+            "vertex_ai": {"provider": "Google Cloud Vertex AI", "configured": vertex_credentials is not None, "project": settings.google_cloud_project, "location": settings.vertex_ai_location, "model": settings.vertex_ai_model},
+            "flights": {"provider": "AviationStack", "configured": bool(settings.aviationstack_api_key)},
+            "research": {"provider": "Tavily", "configured": bool(settings.tavily_api_key)},
+            "database": {"provider": "PostgreSQL", "configured": settings.database_configured},
             "geocoding": {"provider": "OpenStreetMap Nominatim", "configured": bool(settings.nominatim_base_url)},
             "routing": {"provider": "OSRM", "configured": bool(settings.osrm_base_url)},
             "weather": {"provider": "Open-Meteo", "configured": bool(settings.open_meteo_base_url)},
@@ -220,27 +229,21 @@ def budget_estimate(request: BudgetRequest):
 @app.post("/api/planner/itineraries")
 async def planner_proposal(
     request: TripRequest,
-    x_gemini_api_key: str | None = Header(default=None, alias="X-Gemini-Api-Key"),
     x_groq_api_key: str | None = Header(default=None, alias="X-Groq-Api-Key"),
 ):
-    # Use keys for this request only. Do not put keys on shared settings.
+    # Use the key for this request only. Do not put keys on shared settings.
     # Shared settings can be changed by another request at the same time.
     try:
-        try:
-            return await generate_itinerary(
-                request,
-                settings,
-                request_provider=request.ai_provider,
-                gemini_key=(x_gemini_api_key or "").strip() or None,
-                groq_key=(x_groq_api_key or "").strip() or None,
-            )  # type: ignore[call-arg]
-        except TypeError:
-            return await generate_itinerary(request, settings)  # type: ignore[call-arg]
+        return await generate_itinerary(
+            request,
+            settings,
+            groq_key=(x_groq_api_key or "").strip() or None,
+        )
     except AIConfigurationError as exc:
-        logger.info("Itinerary request rejected: no AI provider is configured")
+        logger.info("Itinerary request rejected: no Groq key is configured")
         raise HTTPException(
             status_code=503,
-            detail="AI itinerary generation is not configured. Add your Gemini or Groq key in the API settings, or add it to the backend environment.",
+            detail="AI itinerary generation is not configured. Add your Groq key in the API settings, or set GROQ_API_KEY on the backend.",
         ) from exc
     except AIServiceError:
         logger.warning("Itinerary generation failed for all configured providers")
@@ -248,6 +251,97 @@ async def planner_proposal(
             status_code=502,
             detail="AI providers could not generate a valid itinerary. Your trip details are unchanged. Please retry.",
         )
+
+
+@app.get("/api/trips")
+def read_trips():
+    """List saved trips from PostgreSQL when it is configured."""
+    if not settings.database_configured:
+        return {"storage": "local", "trips": [], "message": "PostgreSQL is not configured. Trips stay in this browser."}
+    try:
+        return {"storage": "postgres", "trips": list_trips(settings)}
+    except DatabaseUnavailable as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+
+
+@app.post("/api/trips")
+def save_trip(payload: SavedTripDraft):
+    """Insert or replace one saved trip in PostgreSQL."""
+    try:
+        saved = upsert_trip(settings, payload.model_dump(mode="json", by_alias=True))
+        return {"storage": "postgres", "trip": saved}
+    except DatabaseUnavailable as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+
+
+@app.delete("/api/trips/{trip_id}")
+def remove_trip(trip_id: str):
+    """Delete one saved trip from PostgreSQL."""
+    try:
+        deleted = delete_trip(settings, trip_id)
+    except DatabaseUnavailable as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    if not deleted:
+        raise HTTPException(status_code=404, detail="Trip not found")
+    return {"deleted": True, "id": trip_id}
+
+
+class CheckpointRequest(BaseModel):
+    thread_id: str = Field(min_length=1, max_length=120)
+    state: dict = Field(default_factory=dict)
+
+
+@app.post("/api/planner/checkpoints")
+def write_checkpoint(payload: CheckpointRequest):
+    """Save a planner session state for later continuation."""
+    try:
+        return {"storage": "postgres", "checkpoint": save_checkpoint(settings, payload.thread_id, payload.state)}
+    except DatabaseUnavailable as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+
+
+@app.get("/api/planner/checkpoints/{thread_id}")
+def read_checkpoint(thread_id: str):
+    """Load a saved planner session state."""
+    try:
+        checkpoint = get_checkpoint(settings, thread_id)
+    except DatabaseUnavailable as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    if checkpoint is None:
+        raise HTTPException(status_code=404, detail="Checkpoint not found")
+    return {"storage": "postgres", "checkpoint": checkpoint}
+
+
+@app.get("/api/flights/search")
+async def flight_search(
+    departure_iata: str = Query(min_length=3, max_length=3),
+    arrival_iata: str = Query(min_length=3, max_length=3),
+    flight_date: date | None = None,
+    limit: int = Query(default=10, ge=1, le=25),
+):
+    """Look up schedule and status from AviationStack. No fares are returned."""
+    try:
+        return await search_flights(
+            settings,
+            departure_iata=departure_iata,
+            arrival_iata=arrival_iata,
+            flight_date=flight_date.isoformat() if flight_date else None,
+            limit=limit,
+        )
+    except FlightServiceError as exc:
+        raise HTTPException(status_code=503 if "not configured" in str(exc) else 502, detail=str(exc)) from exc
+
+
+@app.get("/api/research/travel")
+async def travel_research(
+    query: str = Query(min_length=3, max_length=200),
+    max_results: int = Query(default=5, ge=1, le=10),
+):
+    """Research a destination or hotels with Tavily. No live rates are returned."""
+    try:
+        return await research_travel(settings, query, max_results=max_results)
+    except ResearchServiceError as exc:
+        raise HTTPException(status_code=503 if "not configured" in str(exc) else 502, detail=str(exc)) from exc
 
 
 @app.post("/api/trips/validate")

@@ -53,7 +53,7 @@ export function messageForApiError(error: unknown, fallback = 'The itinerary ser
       return 'The request timed out or was cancelled. Check the TripMate API, then retry. Your trip details are unchanged.'
     }
     if (error.kind === 'ai_not_configured') {
-      return 'Itinerary generation is not configured. Add a Gemini or Groq key in API settings, or set a server key in the backend. Your trip details are unchanged.'
+      return 'Itinerary generation is not configured. Add your Groq key in API settings, or set a server key in the backend. Your trip details are unchanged.'
     }
     if (error.kind === 'provider') {
       return 'The AI service could not create a valid itinerary. Your trip details are unchanged. Please retry.'
@@ -78,7 +78,7 @@ export async function apiJson<T>(path: string, init: RequestInit = {}, timeoutMs
       // Keep specific API messages. Map only the two planner cases to clear text.
       if (kind === 'ai_not_configured') {
         throw new ApiError(
-          'Itinerary generation is not configured. Add a Gemini or Groq key in API settings, or set a server key in the backend. Your trip details are unchanged.',
+          'Itinerary generation is not configured. Add your Groq key in API settings, or set a server key in the backend. Your trip details are unchanged.',
           response.status,
           kind,
         )

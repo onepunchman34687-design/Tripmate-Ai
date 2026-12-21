@@ -1,6 +1,5 @@
 from functools import lru_cache
 from pathlib import Path
-from typing import Literal
 from urllib.parse import urlsplit, urlunsplit
 
 from pydantic import Field
@@ -66,21 +65,32 @@ class Settings(BaseSettings):
     # Optional comma-separated override. Production should list exact origins only.
     cors_allow_origins: str | None = None
 
-    # AI providers. Keys are optional; without them itinerary generation fails closed.
-    gemini_api_key: str | None = None
-    gemini_model: str = "gemini-3.8-flash,gemini-flash-latest"
+    # Groq LLM. The key is optional; without it itinerary generation fails closed.
     groq_api_key: str | None = None
     groq_models: str = "openai/gpt-oss-120b,qwen/qwen3.8-27b"
     ai_timeout_seconds: float = Field(default=60.0, gt=0, le=120)
     ai_max_retries: int = Field(default=1, ge=0, le=3)
-    # Which AI provider a request may use. A browser may override this per request.
-    ai_provider: Literal["auto", "gemini", "groq"] = "auto"
     # Browser keys are passed per request (see planner endpoint). They are not
     # stored on this shared object: concurrent requests must not overwrite
     # each other's keys.
 
-    supabase_url: str | None = None
-    supabase_anon_key: str | None = None
+    # Flight inventory and travel research providers.
+    aviationstack_api_key: str | None = None
+    aviationstack_base_url: str = "https://api.aviationstack.com/v1"
+    tavily_api_key: str | None = None
+    tavily_base_url: str = "https://api.tavily.com"
+    research_timeout_seconds: float = Field(default=20.0, gt=0, le=60)
+
+    # Optional Google Cloud / Vertex AI itinerary provider. Credentials can be
+    # a service account JSON string or application default credentials.
+    google_cloud_project: str | None = None
+    vertex_ai_location: str = "us-central1"
+    vertex_ai_model: str = "gemini-2.0-flash-001"
+    google_service_account_json: str | None = None
+
+    # PostgreSQL for trips and planner checkpoints. No database features are
+    # enabled when this is blank.
+    database_url: str | None = None
 
     # Public geocoding, routing, weather and places services.
     nominatim_base_url: str = "https://nominatim.openstreetmap.org"
@@ -126,17 +136,8 @@ class Settings(BaseSettings):
         return origins
 
     @property
-    def ai_provider_names(self) -> list[str]:
-        names: list[str] = []
-        if self.gemini_api_key:
-            names.append("Gemini")
-        if self.groq_api_key:
-            names.append("Groq")
-        return names
-
-    @property
-    def supabase_configured(self) -> bool:
-        return bool(self.supabase_url and self.supabase_anon_key)
+    def database_configured(self) -> bool:
+        return bool(self.database_url)
 
 
 @lru_cache

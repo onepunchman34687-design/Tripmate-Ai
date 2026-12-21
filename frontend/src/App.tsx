@@ -15,25 +15,22 @@ import {
   Plus,
   Search,
   Sparkles,
-  UserRound,
   Wallet,
   X,
 } from 'lucide-react'
-import type { User } from '@supabase/supabase-js'
 import ApiSettingsPanel from './components/ApiSettingsPanel'
-import AuthPanel from './components/AuthPanel'
 import DestinationDetailModal from './components/DestinationDetailModal'
 import BookingModal from './components/BookingModal'
 import DestinationExplorer from './components/DestinationExplorer'
 import type { CuratedPlace } from './components/DestinationExplorer'
 import PlannerModal from './components/PlannerModal'
+import StateTripModal from './components/StateTripModal'
 import { apiJson, messageForApiError } from './lib/api'
 import { aiRequestHeaders, aiSettingsSummary, clearAiSettings, readAiSettings, writeAiSettings } from './lib/aiSettings'
 import type { AiSettings } from './lib/aiSettings'
-import { mergeRegeneratedDay, normalizeTrip, readLocalTrips, tripDraftFrom, tripRecord, upsertLocalTrip, writeLocalTrips } from './lib/trips'
+import { mergeRegeneratedDay, normalizeTrip, readLocalTrips, tripDraftFrom, upsertLocalTrip, writeLocalTrips } from './lib/trips'
 import { formatMoney } from './lib/format'
 import { hasErrors, tripDays, validateTripDraft } from './lib/validation'
-import { supabase } from './lib/supabase'
 import type { BudgetEstimate, ItineraryProposal, Place, Trip, TripDraft } from './types/travel'
 import { CURATED_PLACES } from './data/curatedPlaces'
 import './App.css'
@@ -67,13 +64,12 @@ function splitInterests(value: string): string[] {
 function App() {
   const [menuOpen, setMenuOpen] = useState(false)
   const [plannerOpen, setPlannerOpen] = useState(false)
-  const [authOpen, setAuthOpen] = useState(false)
   const [apiOpen, setApiOpen] = useState(false)
   const [aiSettings, setAiSettings] = useState<AiSettings>(readAiSettings)
   const [detail, setDetail] = useState<{ name: string; place: Place | null } | null>(null)
   const [exploreOpen, setExploreOpen] = useState(false)
+  const [stateTripOpen, setStateTripOpen] = useState(false)
   const [booking, setBooking] = useState<{ name: string; region?: string } | null>(null)
-  const [user, setUser] = useState<User | null>(null)
   const [editingTripId, setEditingTripId] = useState<string | null>(null)
   const [trips, setTrips] = useState<Trip[]>(readLocalTrips)
   const [query, setQuery] = useState('')
@@ -106,48 +102,29 @@ function App() {
   }
 
   useEffect(() => {
-    const client = supabase
-    if (!client) return
     let active = true
-    const loadTrips = async (currentUser: User | null) => {
-      if (!active) return
-      setUser(currentUser)
-      if (!currentUser) {
-        setTrips(readLocalTrips())
-        return
-      }
-      const { data, error } = await client
-        .from('trips')
-        .select('id,created_at,trip_data')
-        .order('updated_at', { ascending: false })
-      if (!active) return
-      if (error || !data) {
-        setTrips([])
-        showNotice('Could not load saved trips from Supabase. Check the project configuration.')
-        return
-      }
-      setTrips(
-        data.map(row =>
+    apiJson<{ storage: string; trips: { id: string; created_at: string; trip_data: unknown }[] }>(
+      '/api/trips',
+      { method: 'GET' },
+      8000,
+    )
+      .then(result => {
+        if (!active || result.storage !== 'postgres') return
+        const loaded = result.trips.map(row =>
           normalizeTrip({
             ...(row.trip_data && typeof row.trip_data === 'object' ? (row.trip_data as Record<string, unknown>) : {}),
             id: row.id,
             created: row.created_at,
           }),
-        ),
-      )
-    }
-    void client.auth
-      .getSession()
-      .then(({ data }) => loadTrips(data.session?.user ?? null))
-      .catch(() => loadTrips(null))
-    const {
-      data: { subscription },
-    } = client.auth.onAuthStateChange((_event, session) => {
-      window.setTimeout(() => void loadTrips(session?.user ?? null), 0)
-    })
+        )
+        setTrips(loaded)
+        writeLocalTrips(loaded)
+      })
+      .catch(() => {
+        // PostgreSQL is optional. Keep the trips saved on this device.
+      })
     return () => {
       active = false
-      subscription.unsubscribe()
     }
   }, [])
 
@@ -253,7 +230,6 @@ function App() {
             style: trip.style,
             interests: splitInterests(trip.interests),
             focus_day: focusDay ?? null,
-            ai_provider: aiSettings.provider,
           }),
         },
         75_000,
@@ -318,33 +294,30 @@ function App() {
     }
 
     try {
-      if (supabase && user) {
-        const payload = tripRecord(item, user.id)
-        const query = editingTripId
-          ? supabase.from('trips').update(payload).eq('id', editingTripId).eq('owner_id', user.id)
-          : supabase.from('trips').insert(payload)
-        const { data, error } = await query.select('id,created_at,trip_data').maybeSingle()
-        if (error || !data) {
-          setPlannerError(error?.message || 'Could not save this trip to your account.')
-          return
-        }
-        const savedTrip = normalizeTrip({
-          ...(data.trip_data && typeof data.trip_data === 'object' ? (data.trip_data as Record<string, unknown>) : {}),
-          id: data.id,
-          created: data.created_at,
-        })
-        setTrips(current =>
-          editingTripId ? current.map(value => (value.id === savedTrip.id ? savedTrip : value)) : [savedTrip, ...current],
+      let stored = false
+      try {
+        const result = await apiJson<{ trip: { id: string; created_at: string; trip_data: unknown } }>(
+          '/api/trips',
+          { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(item) },
+          8000,
         )
-      } else {
-        const next = upsertLocalTrip(trips, item)
-        setTrips(next)
-        writeLocalTrips(next)
+        const row = result.trip
+        item = normalizeTrip({
+          ...(row.trip_data && typeof row.trip_data === 'object' ? (row.trip_data as Record<string, unknown>) : {}),
+          id: row.id,
+          created: row.created_at,
+        })
+        stored = true
+      } catch {
+        // PostgreSQL is optional. Save on this device when it is not available.
       }
+      const next = upsertLocalTrip(trips, item)
+      setTrips(next)
+      writeLocalTrips(next)
       setEditingTripId(null)
       setPlannerOpen(false)
       showNotice(
-        `${item.destination} saved${item.itinerary ? ' with its itinerary' : ''}. Budget values are rough estimates, not live quotes.`,
+        `${item.destination} saved ${stored ? 'to PostgreSQL' : 'on this device'}${item.itinerary ? ' with its itinerary' : ''}. Budget values are rough estimates, not live quotes.`,
       )
     } finally {
       setSaving(false)
@@ -352,18 +325,14 @@ function App() {
   }
 
   async function deleteTrip(item: Trip) {
-    if (supabase && user) {
-      const { error } = await supabase.from('trips').delete().eq('id', item.id).eq('owner_id', user.id)
-      if (error) {
-        showNotice(`Could not remove trip: ${error.message}`)
-        return
-      }
-      setTrips(current => current.filter(value => value.id !== item.id))
-    } else {
-      const next = trips.filter(value => value.id !== item.id)
-      setTrips(next)
-      writeLocalTrips(next)
+    try {
+      await apiJson(`/api/trips/${encodeURIComponent(item.id)}`, { method: 'DELETE' }, 8000)
+    } catch {
+      // Keep local deletion working when PostgreSQL is not available.
     }
+    const next = trips.filter(value => value.id !== item.id)
+    setTrips(next)
+    writeLocalTrips(next)
     if (editingTripId === item.id) {
       setEditingTripId(null)
       setPlannerOpen(false)
@@ -402,10 +371,7 @@ function App() {
           </a>
           <button className="account-button" onClick={() => setApiOpen(true)} aria-label="Open API settings">
             <KeyRound size={15} /> API
-            {(aiSettings.geminiKey || aiSettings.groqKey) && <span className="api-status-dot" aria-label={aiSettingsSummary(aiSettings)} />}
-          </button>
-          <button className="account-button" onClick={() => setAuthOpen(true)}>
-            <UserRound size={15} /> {user ? user.email?.split('@')[0] : 'Sign in'}
+            {aiSettings.groqKey && <span className="api-status-dot" aria-label={aiSettingsSummary(aiSettings)} />}
           </button>
           <button className="button button-dark nav-cta" onClick={() => startNewTrip()}>
             Plan a trip <ArrowRight size={15} />
@@ -519,6 +485,7 @@ function App() {
           onExplore={(name, place) => setDetail({ name, place })}
           onBook={(name, region) => setBooking({ name, region })}
           onExploreAll={() => setExploreOpen(true)}
+          onStateTrip={() => setStateTripOpen(true)}
                         carousel={true}
               showStateFilter={false}
         />
@@ -727,7 +694,12 @@ function App() {
           </button>
         </div>
       )}
-      {authOpen && <AuthPanel user={user} onClose={() => setAuthOpen(false)} />}
+      {stateTripOpen && (
+        <StateTripModal
+          onClose={() => setStateTripOpen(false)}
+          onBook={(name, region) => setBooking({ name, region })}
+        />
+      )}
       {booking && (
         <BookingModal name={booking.name} region={booking.region} trip={trip} onClose={() => setBooking(null)} />
       )}

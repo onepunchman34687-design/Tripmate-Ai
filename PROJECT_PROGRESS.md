@@ -2,6 +2,16 @@
 
 Last verified: 2026-12-09 (Asia/Calcutta)
 
+## Current provider setup (2026-12-21)
+
+- AI provider: Groq only. Gemini code, settings, and env keys are removed.
+- External API keys: `GROQ_API_KEY`, `AVIATIONSTACK_API_KEY`, `TAVILY_API_KEY`.
+- PostgreSQL replaces Supabase for trips and planner checkpoints. Set `DATABASE_URL`. Without it, trips fall back to browser storage.
+- Supabase auth, account UI, migrations, and env keys are removed.
+- Added `GET /api/flights/search`, `GET /api/research/travel`, trip CRUD under `/api/trips`, and checkpoint endpoints under `/api/planner/checkpoints`.
+- Tests: frontend 79 passed, backend 73 passed. Build and lint passed.
+- PostgreSQL was not tested live because no PostgreSQL server is installed on this computer.
+
 ## Repository assessment
 
 The project began as a Vite + React + TypeScript starter with frontend dependencies already present. The backend initially had only a Python virtual environment. A FastAPI foundation, initial Supabase/Postgres migration, product UI, tests, and setup documentation have since been added.

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { proposalFixture } from '../test/fixtures'
-import { mergeRegeneratedDay, normalizeTrip, tripRecord, upsertLocalTrip } from './trips'
+import { mergeRegeneratedDay, normalizeTrip, upsertLocalTrip } from './trips'
 import type { Trip } from '../types/travel'
 
 function savedTrip(overrides: Partial<Trip> = {}): Trip {
@@ -63,19 +63,6 @@ describe('upsertLocalTrip', () => {
     const next = upsertLocalTrip([first], updated)
     expect(next[0].destination).toBe('Mumbai')
     expect(first.destination).toBe('Goa')
-  })
-})
-
-describe('tripRecord', () => {
-  it('maps a trip to the Supabase row and keeps the itinerary in trip_data', () => {
-    const item = savedTrip()
-    const row = tripRecord(item, 'user-1')
-    expect(row.owner_id).toBe('user-1')
-    expect(row.title).toBe('Goa')
-    expect(row.start_date).toBe('2027-01-10')
-    expect(row.currency).toBe('INR')
-    expect(row.trip_data.itinerary?.days).toHaveLength(2)
-    expect(row.updated_at).toBeTruthy()
   })
 })
 

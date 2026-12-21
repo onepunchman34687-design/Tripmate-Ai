@@ -29,19 +29,20 @@ type Props = {
   showSearch?: boolean
   showStateFilter?: boolean
   onExploreAll?: () => void
+  onStateTrip?: () => void
   carousel?: boolean
   preferenceMode?: boolean
 }
 
-export default function DestinationExplorer({ curated, query, onQueryChange, onPlan, onExplore, onBook, saved, onToggleSaved, showSearch = true, showStateFilter = false, onExploreAll, carousel = false, preferenceMode = false }: Props) {
-  const [selectedCategories, setSelectedCategories] = useState<string[]>([...PREFERENCE_CATEGORIES])
+export default function DestinationExplorer({ curated, query, onQueryChange, onPlan, onExplore, onBook, saved, onToggleSaved, showSearch = true, showStateFilter = false, onExploreAll, onStateTrip, carousel = false, preferenceMode = false }: Props) {
+  const [selectedCategories, setSelectedCategories] = useState<string[]>([])
   const [page, setPage] = useState(0)
   const { status, results, error, retry, attribution } = useDestinationSearch(query, true)
   const hasQuery = query.trim().length >= 3
   const [stateFilter, setStateFilter] = useState('all')
   const baseCurated: CuratedPlace[] = preferenceMode
     ? PREFERENCE_PLACES
-        .filter(place => selectedCategories.includes(place.category))
+        .filter(place => selectedCategories.length === 0 || selectedCategories.includes(place.category))
         .map(place => ({
           name: place.name,
           region: place.location,
@@ -158,11 +159,18 @@ export default function DestinationExplorer({ curated, query, onQueryChange, onP
           <span className="eyebrow">CURATED INSPIRATION</span>
           <p>Editorial picks to start ideas. These are not live search results and have no verified prices or availability.</p>
         </div>
-        {onExploreAll && (
-          <button type="button" className="button button-dark" onClick={onExploreAll}>
-            Explore all places <ArrowUpRight size={14} aria-hidden="true" />
-          </button>
-        )}
+        <div className="curated-heading-actions">
+          {onStateTrip && (
+            <button type="button" className="button button-outline" onClick={onStateTrip}>
+              Start state trip
+            </button>
+          )}
+          {onExploreAll && (
+            <button type="button" className="button button-dark" onClick={onExploreAll}>
+              Explore all places <ArrowUpRight size={14} aria-hidden="true" />
+            </button>
+          )}
+        </div>
       </div>
 
       {preferenceMode && (
@@ -174,12 +182,9 @@ export default function DestinationExplorer({ curated, query, onQueryChange, onP
                 type="button"
                 key={category}
                 className={selectedCategories.includes(category) ? 'preference-chip is-active' : 'preference-chip'}
+                aria-pressed={selectedCategories.includes(category)}
                 onClick={() =>
-                  setSelectedCategories(prev =>
-                    prev.includes(category)
-                      ? prev.filter(item => item !== category)
-                      : [...prev, category]
-                  )
+                  setSelectedCategories(prev => (prev.includes(category) ? [] : [category]))
                 }
               >
                 {category}

@@ -6,7 +6,6 @@ from pydantic import ValidationError
 
 from app.config import Settings
 from app.llm.base import AIConfigurationError, ProviderError, build_prompt
-from app.llm.gemini import GeminiProvider
 from app.llm.groq import GroqProvider
 from app.llm.service import ItineraryService, configured_providers, generate_itinerary
 from app.schemas import ItineraryProposal, TripRequest
@@ -75,7 +74,7 @@ async def test_itinerary_service_passes_focus_day_and_echoes_it():
 
 
 @pytest.mark.anyio
-async def test_gemini_failure_falls_back_to_groq_mock():
+async def test_failed_provider_falls_back_to_next_provider():
     fallback = FakeProvider()
     result = await ItineraryService([FakeProvider(fails=True), fallback]).generate(trip_request())
     assert result["provider"] == "Mock"
@@ -85,7 +84,7 @@ async def test_gemini_failure_falls_back_to_groq_mock():
 @pytest.mark.anyio
 async def test_no_configured_provider_fails_closed():
     with pytest.raises(AIConfigurationError):
-        await generate_itinerary(trip_request(), Settings(_env_file=None, gemini_api_key=None, groq_api_key=None))
+        await generate_itinerary(trip_request(), Settings(_env_file=None, groq_api_key=None))
 
 
 def test_itinerary_schema_rejects_wrong_day_sequence():
@@ -102,39 +101,6 @@ def test_prompt_forbids_costs_and_states_the_day_count():
     assert "exactly 3 days" in body["day_count_rule"]
     assert "Replace only day 2" in body["regeneration_request"]
     assert "estimated by the deterministic TripMate budget service" in body["expense_values"]
-
-
-@pytest.mark.anyio
-async def test_gemini_adapter_uses_mock_transport_and_retries_invalid_output():
-    calls = []
-
-    async def handler(request: httpx.Request):
-        calls.append(request)
-        assert request.headers["x-goog-api-key"] == "test-gemini-key"
-        body = json.loads(request.content)
-        assert body["generationConfig"]["responseMimeType"] == "application/json"
-        assert "responseJsonSchema" in body["generationConfig"]
-        text = "{}" if len(calls) == 1 else json.dumps(sample_proposal())
-        return httpx.Response(200, json={"candidates": [{"content": {"parts": [{"text": text}]}}]})
-
-    provider = GeminiProvider("test-gemini-key", model="test-flash", max_retries=1, transport=httpx.MockTransport(handler))
-    model, result = await provider.generate(trip_request())
-    assert model == "test-flash"
-    assert result.destination == "Goa"
-    assert len(calls) == 2
-
-
-@pytest.mark.anyio
-async def test_provider_rejects_wrong_day_count_from_provider():
-    async def handler(_request: httpx.Request):
-        payload = sample_proposal()
-        payload["days"] = payload["days"][:2]
-        payload["duration_days"] = 2
-        return httpx.Response(200, json={"candidates": [{"content": {"parts": [{"text": json.dumps(payload)}]}}]})
-
-    provider = GeminiProvider("test-key", max_retries=0, transport=httpx.MockTransport(handler))
-    with pytest.raises(ProviderError):
-        await provider.generate(trip_request())
 
 
 @pytest.mark.anyio
@@ -178,42 +144,26 @@ async def test_groq_retries_transient_json_validation_error():
 
 
 @pytest.mark.anyio
-async def test_gemini_falls_through_models_on_busy_primary():
+async def test_groq_falls_through_models_on_busy_primary():
     attempted = []
 
     async def handler(request: httpx.Request):
-        attempted.append(request.url.path)
+        body = json.loads(request.content)
+        attempted.append(body["model"])
         if len(attempted) == 1:
             return httpx.Response(503, json={"error": {"message": "mock model busy"}})
-        content = json.dumps(sample_proposal())
-        return httpx.Response(200, json={"candidates": [{"content": {"parts": [{"text": content}]}}]})
+        return httpx.Response(200, json={"choices": [{"message": {"content": json.dumps(sample_proposal())}}]})
 
-    provider = GeminiProvider("test-key", model="busy-flash,backup-flash", max_retries=0, transport=httpx.MockTransport(handler))
+    provider = GroqProvider("test-key", models="busy-model,backup-model", max_retries=0, transport=httpx.MockTransport(handler))
     model, result = await provider.generate(trip_request())
-    assert model == "backup-flash"
+    assert model == "backup-model"
     assert result.destination == "Goa"
-    assert len(attempted) == 2
+    assert attempted == ["busy-model", "backup-model"]
 
 
 @pytest.mark.anyio
-async def test_retry_limit_is_bounded_and_does_not_use_real_network():
-    calls = 0
-
-    async def handler(_request: httpx.Request):
-        nonlocal calls
-        calls += 1
-        return httpx.Response(503, json={"error": "mock unavailable"})
-
-    provider = GeminiProvider("test-key", model="only-flash", max_retries=2, transport=httpx.MockTransport(handler))
-    with pytest.raises(ProviderError):
-        await provider.generate(trip_request())
-    assert calls == 3
-
-
-@pytest.mark.anyio
-async def test_environment_settings_build_gemini_then_groq_fallback():
-    settings = Settings(_env_file=None, gemini_api_key="g-test", groq_api_key="r-test", gemini_model="gemini-test", groq_models="openai/gpt-oss-120b,qwen/qwen3.8-27b")
+async def test_environment_settings_build_groq_only():
+    settings = Settings(_env_file=None, groq_api_key="r-test", groq_models="openai/gpt-oss-120b,qwen/qwen3.8-27b")
     providers = configured_providers(settings)
-    assert [provider.name for provider in providers] == ["Gemini", "Groq"]
-    assert providers[0].model == "gemini-test"
-    assert providers[1].models == ["openai/gpt-oss-120b", "qwen/qwen3.8-27b"]
+    assert [provider.name for provider in providers] == ["Groq"]
+    assert providers[0].models == ["openai/gpt-oss-120b", "qwen/qwen3.8-27b"]

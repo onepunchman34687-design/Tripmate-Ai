@@ -22,7 +22,6 @@ class TripRequest(BaseModel):
     interests: list[str] = Field(default_factory=list, max_length=20)
     # Optional per-day regeneration hint. The response always contains every day.
     focus_day: int | None = Field(default=None, ge=1, le=30)
-    ai_provider: Literal["auto", "gemini", "groq"] = "auto"
 
     @field_validator("interests")
     @classmethod
@@ -149,7 +148,7 @@ class SavedTripDraft(BaseModel):
 
 
 def itinerary_json_schema() -> dict:
-    """Provider-neutral strict JSON Schema supported by Gemini and Groq."""
+    """Strict JSON Schema for Groq structured output."""
     activity = {
         "type": "object", "additionalProperties": False,
         "properties": {

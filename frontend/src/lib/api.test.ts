@@ -29,7 +29,7 @@ describe('api error handling', () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
       ok: false,
       status: 503,
-      json: async () => ({ detail: 'AI itinerary generation is not configured. Add your Gemini or Groq key in the API settings.' }),
+      json: async () => ({ detail: 'AI itinerary generation is not configured. Add your Groq key in the API settings.' }),
     }))
     await expect(apiJson('/api/planner/itineraries')).rejects.toMatchObject({ kind: 'ai_not_configured', status: 503 })
   })

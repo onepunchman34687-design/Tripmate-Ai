@@ -80,6 +80,32 @@ describe('DestinationExplorer preferences', () => {
     const after = screen.getAllByText(/Book the trip/).length
     expect(after).toBeLessThan(before)
   })
+
+  it('shows only places in the selected preference category', () => {
+    renderExplorer({ preferenceMode: true, showStateFilter: true })
+    fireEvent.click(screen.getByRole('button', { name: 'Wildlife' }))
+    expect(screen.getByRole('button', { name: 'Wildlife' }).getAttribute('aria-pressed')).toBe('true')
+    expect(screen.getByText('Jim Corbett National Park')).toBeTruthy()
+    expect(screen.queryByText('Valley of Flowers')).toBeNull()
+    expect(screen.queryByText('Taj Mahal')).toBeNull()
+  })
+
+  it('shows all preference places again when the active preference is clicked', () => {
+    renderExplorer({ preferenceMode: true, showStateFilter: true })
+    fireEvent.click(screen.getByRole('button', { name: 'Wildlife' }))
+    expect(screen.queryByText('Valley of Flowers')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Wildlife' }))
+    expect(screen.getByText('Valley of Flowers')).toBeTruthy()
+  })
+})
+
+describe('DestinationExplorer state trip entry', () => {
+  it('shows Start state trip near Explore all places and calls onStateTrip', () => {
+    const props = renderExplorer({ onExploreAll: vi.fn(), onStateTrip: vi.fn() })
+    expect(screen.getByRole('button', { name: /Explore all places/ })).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Start state trip' }))
+    expect(props.onStateTrip).toHaveBeenCalled()
+  })
 })
 
 describe('DestinationExplorer place facts and booking', () => {

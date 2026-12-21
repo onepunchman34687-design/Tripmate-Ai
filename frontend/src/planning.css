@@ -2151,6 +2151,136 @@
   flex-wrap: wrap;
   margin-bottom: 12px;
 }
+.curated-heading-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.state-trip-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.state-trip-step {
+  max-width: 860px;
+  margin: 0 auto;
+  padding: 24px 0;
+}
+.state-trip-step h3 {
+  margin: 8px 0 10px;
+  font-family: var(--display);
+  font-size: clamp(26px, 3.4vw, 36px);
+  font-weight: 500;
+  color: var(--ink);
+}
+.state-trip-help,
+.state-trip-label {
+  margin: 0 0 12px;
+  font-size: 12px;
+  color: var(--ink-soft);
+}
+.state-trip-state-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 14px;
+  font-size: 12px;
+  color: var(--ink-soft);
+}
+.state-trip-state-row select {
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--paper);
+  color: var(--ink);
+  font-size: 12px;
+}
+.state-trip-preferences {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 2px 2px 8px;
+  margin-bottom: 16px;
+}
+.state-trip-preferences .preference-chip {
+  flex: 1 1 calc(33.333% - 8px);
+  min-width: 0;
+  white-space: normal;
+  text-align: left;
+}
+.state-trip-preferences .preference-chip.is-wide {
+  flex-basis: 100%;
+}
+.state-trip-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 16px;
+}
+.state-trip-actions .button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.state-trip-hero {
+  height: 180px;
+  margin: 6px 0 14px;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  background-color: var(--paper);
+  background-size: cover;
+  background-position: center;
+}
+.state-trip-state {
+  margin: 8px 0;
+  font-size: 13px;
+  color: var(--ink);
+}
+.state-trip-chosen {
+  margin: 4px 0 12px;
+  font-size: 12px;
+  color: var(--ink-soft);
+}
+.state-trip-places {
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+}
+.state-trip-places li {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--paper);
+}
+.state-trip-place-image {
+  height: 120px;
+  background-color: var(--paper-deep);
+  background-size: cover;
+  background-position: center;
+}
+.state-trip-place-body {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 10px 12px;
+}
+.state-trip-places strong {
+  font-size: 13px;
+  color: var(--ink);
+}
+.state-trip-places small {
+  font-size: 11px;
+  color: var(--ink-soft);
+}
+@media (max-width: 640px) {
+  .state-trip-places {
+    grid-template-columns: 1fr;
+  }
+}
 .places-portal {
   position: fixed;
   inset: 0;

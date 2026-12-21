@@ -42,8 +42,8 @@ function itineraryFrom(value: unknown): ItineraryProposal | null {
 }
 
 /**
- * Normalize a stored trip. Older local and Supabase records lack currency,
- * coordinates and itineraries, so every new field has a safe fallback.
+ * Normalize a stored trip. Older saved records lack currency, coordinates
+ * and itineraries, so every new field has a safe fallback.
  */
 export function normalizeTrip(raw: unknown): Trip {
   const value = (raw ?? {}) as Record<string, unknown>
@@ -87,38 +87,6 @@ export function writeLocalTrips(trips: Trip[]): void {
 export function upsertLocalTrip(trips: Trip[], item: Trip): Trip[] {
   const existing = trips.some(value => value.id === item.id)
   return existing ? trips.map(value => (value.id === item.id ? item : value)) : [item, ...trips]
-}
-
-export type TripRecord = {
-  owner_id: string
-  title: string
-  origin: string
-  destination: string
-  start_date: string | null
-  end_date: string | null
-  travellers: number
-  budget: number
-  currency: Currency
-  travel_style: TravelStyle
-  trip_data: Trip
-  updated_at: string
-}
-
-export function tripRecord(item: Trip, ownerId: string): TripRecord {
-  return {
-    owner_id: ownerId,
-    title: item.destination,
-    origin: item.from,
-    destination: item.destination,
-    start_date: item.start || null,
-    end_date: item.end || null,
-    travellers: item.travellers,
-    budget: item.budget,
-    currency: item.currency,
-    travel_style: item.style,
-    trip_data: item,
-    updated_at: new Date().toISOString(),
-  }
 }
 
 /**
