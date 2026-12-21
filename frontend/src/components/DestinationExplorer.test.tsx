@@ -21,6 +21,7 @@ function renderExplorer(overrides: Partial<Parameters<typeof DestinationExplorer
     onToggleSaved: vi.fn(),
     onPlan: vi.fn(),
     onExplore: vi.fn(),
+    onBook: vi.fn(),
     ...overrides,
   }
   render(<DestinationExplorer {...props} />)
@@ -61,7 +62,7 @@ describe('DestinationExplorer portal state filter', () => {
 
   it('shows all places when state is all', () => {
     renderExplorer({ showStateFilter: true })
-    expect(screen.getAllByText(/Explore map & weather/).length).toBe(places.length)
+    expect(screen.getAllByText(/Book the trip/).length).toBe(places.length)
   })
 })
 
@@ -74,9 +75,33 @@ describe('DestinationExplorer preferences', () => {
 
   it('toggles a preference category', () => {
     renderExplorer({ preferenceMode: true, showStateFilter: true })
-    const before = screen.getAllByText(/Explore map & weather/).length
+    const before = screen.getAllByText(/Book the trip/).length
     fireEvent.click(screen.getByRole('button', { name: 'Wildlife' }))
-    const after = screen.getAllByText(/Explore map & weather/).length
+    const after = screen.getAllByText(/Book the trip/).length
     expect(after).toBeLessThan(before)
+  })
+})
+
+describe('DestinationExplorer place facts and booking', () => {
+  it('shows at least three fact lines when a place is clicked', () => {
+    renderExplorer()
+    fireEvent.click(screen.getByText('Alpha'))
+    const facts = screen.getByLabelText('Facts about Alpha')
+    expect(facts.querySelectorAll('li').length).toBeGreaterThanOrEqual(3)
+    expect(facts.textContent).toContain('Alpha')
+  })
+
+  it('offers Book the trip on each place and opens the booking path', () => {
+    const props = renderExplorer()
+    const bookButtons = screen.getAllByRole('button', { name: 'Book the trip' })
+    expect(bookButtons.length).toBe(places.length)
+    fireEvent.click(bookButtons[0])
+    expect(props.onBook).toHaveBeenCalledWith('Alpha', 'Goa, India')
+    expect(props.onPlan).not.toHaveBeenCalled()
+  })
+
+  it('does not show a duplicate plan arrow on the card', () => {
+    renderExplorer()
+    expect(screen.queryByRole('button', { name: /Plan trip to/ })).toBeNull()
   })
 })

@@ -23,6 +23,7 @@ type Props = {
   onQueryChange: (value: string) => void
   onPlan: (destination: string, place: Place | null) => void
   onExplore: (name: string, place: Place | null) => void
+  onBook: (destination: string, region?: string) => void
   saved: string[]
   onToggleSaved: (name: string) => void
   showSearch?: boolean
@@ -32,7 +33,7 @@ type Props = {
   preferenceMode?: boolean
 }
 
-export default function DestinationExplorer({ curated, query, onQueryChange, onPlan, onExplore, saved, onToggleSaved, showSearch = true, showStateFilter = false, onExploreAll, carousel = false, preferenceMode = false }: Props) {
+export default function DestinationExplorer({ curated, query, onQueryChange, onPlan, onExplore, onBook, saved, onToggleSaved, showSearch = true, showStateFilter = false, onExploreAll, carousel = false, preferenceMode = false }: Props) {
   const [selectedCategories, setSelectedCategories] = useState<string[]>([...PREFERENCE_CATEGORIES])
   const [page, setPage] = useState(0)
   const { status, results, error, retry, attribution } = useDestinationSearch(query, true)
@@ -222,8 +223,7 @@ export default function DestinationExplorer({ curated, query, onQueryChange, onP
                         index={index}
                         saved={saved}
                         onToggleSaved={onToggleSaved}
-                        onExplore={onExplore}
-                        onPlan={onPlan}
+                        onBook={onBook}
                       />
                     )
                   })}
@@ -249,8 +249,7 @@ export default function DestinationExplorer({ curated, query, onQueryChange, onP
               index={index}
               saved={saved}
               onToggleSaved={onToggleSaved}
-              onExplore={onExplore}
-              onPlan={onPlan}
+              onBook={onBook}
             />
           ))}
         </div>

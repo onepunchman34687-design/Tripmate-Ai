@@ -23,6 +23,7 @@ import type { User } from '@supabase/supabase-js'
 import ApiSettingsPanel from './components/ApiSettingsPanel'
 import AuthPanel from './components/AuthPanel'
 import DestinationDetailModal from './components/DestinationDetailModal'
+import BookingModal from './components/BookingModal'
 import DestinationExplorer from './components/DestinationExplorer'
 import type { CuratedPlace } from './components/DestinationExplorer'
 import PlannerModal from './components/PlannerModal'
@@ -71,6 +72,7 @@ function App() {
   const [aiSettings, setAiSettings] = useState<AiSettings>(readAiSettings)
   const [detail, setDetail] = useState<{ name: string; place: Place | null } | null>(null)
   const [exploreOpen, setExploreOpen] = useState(false)
+  const [booking, setBooking] = useState<{ name: string; region?: string } | null>(null)
   const [user, setUser] = useState<User | null>(null)
   const [editingTripId, setEditingTripId] = useState<string | null>(null)
   const [trips, setTrips] = useState<Trip[]>(readLocalTrips)
@@ -515,6 +517,7 @@ function App() {
           onToggleSaved={toggleSaved}
           onPlan={(destination, place) => startNewTrip(destination, place)}
           onExplore={(name, place) => setDetail({ name, place })}
+          onBook={(name, region) => setBooking({ name, region })}
           onExploreAll={() => setExploreOpen(true)}
                         carousel={true}
               showStateFilter={false}
@@ -540,6 +543,10 @@ function App() {
               }}
               onExplore={(name, place) => {
                 setDetail({ name, place })
+                setExploreOpen(false)
+              }}
+              onBook={(name, region) => {
+                setBooking({ name, region })
                 setExploreOpen(false)
               }}
               showSearch={false}
@@ -721,6 +728,9 @@ function App() {
         </div>
       )}
       {authOpen && <AuthPanel user={user} onClose={() => setAuthOpen(false)} />}
+      {booking && (
+        <BookingModal name={booking.name} region={booking.region} trip={trip} onClose={() => setBooking(null)} />
+      )}
       {detail && (
         <DestinationDetailModal
           name={detail.name}
