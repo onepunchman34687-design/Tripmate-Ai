@@ -13,15 +13,16 @@ class ResearchServiceError(Exception):
     pass
 
 
-async def research_travel(settings: Settings, query: str, *, max_results: int = 5) -> dict:
-    if not settings.tavily_api_key:
+async def research_travel(settings: Settings, query: str, *, max_results: int = 5, api_key: str | None = None) -> dict:
+    key = (api_key or settings.tavily_api_key or "").strip()
+    if not key:
         raise ResearchServiceError("Tavily API key is not configured")
     query = " ".join(query.split())
     if len(query) < 3:
         raise ResearchServiceError("Research query is too short")
 
     payload = {
-        "api_key": settings.tavily_api_key,
+        "api_key": key,
         "query": query,
         "search_depth": "basic",
         "include_answer": True,

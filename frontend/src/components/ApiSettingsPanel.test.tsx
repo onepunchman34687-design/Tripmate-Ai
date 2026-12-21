@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest'
 import ApiSettingsPanel from './ApiSettingsPanel'
 import type { AiSettings } from '../lib/aiSettings'
 
-const empty: AiSettings = { groqKey: '' }
+const empty: AiSettings = { groqKey: '', aviationstackKey: '', tavilyKey: '' }
 
 function setup(initial: AiSettings = empty) {
   const props = {
@@ -21,7 +21,7 @@ describe('ApiSettingsPanel', () => {
     const props = setup()
     fireEvent.change(screen.getByLabelText('Groq API key'), { target: { value: 'groq-test' } })
     fireEvent.click(screen.getByRole('button', { name: 'Save API settings' }))
-    expect(props.onSave).toHaveBeenCalledWith({ groqKey: 'groq-test' })
+    expect(props.onSave).toHaveBeenCalledWith({ groqKey: 'groq-test', aviationstackKey: '', tavilyKey: '' })
     expect(screen.getByText('Saved in this browser.')).toBeTruthy()
   })
 
@@ -32,7 +32,7 @@ describe('ApiSettingsPanel', () => {
   })
 
   it('clears the key from this browser', () => {
-    const props = setup({ groqKey: 'r' })
+    const props = setup({ groqKey: 'r', aviationstackKey: '', tavilyKey: '' })
     fireEvent.click(screen.getByRole('button', { name: 'Remove key from this browser' }))
     expect(props.onClear).toHaveBeenCalledTimes(1)
     expect((screen.getByLabelText('Groq API key') as HTMLInputElement).value).toBe('')
@@ -40,7 +40,7 @@ describe('ApiSettingsPanel', () => {
   })
 
   it('shows and hides the key', () => {
-    setup({ groqKey: 'secret' })
+    setup({ groqKey: 'secret', aviationstackKey: '', tavilyKey: '' })
     const input = screen.getByLabelText('Groq API key') as HTMLInputElement
     expect(input.type).toBe('password')
     fireEvent.click(screen.getByRole('button', { name: 'Show Groq key' }))

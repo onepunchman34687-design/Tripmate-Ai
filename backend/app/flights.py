@@ -28,8 +28,10 @@ async def search_flights(
     arrival_iata: str,
     flight_date: str | None = None,
     limit: int = 10,
+    api_key: str | None = None,
 ) -> dict:
-    if not settings.aviationstack_api_key:
+    key = (api_key or settings.aviationstack_api_key or "").strip()
+    if not key:
         raise FlightServiceError("AviationStack API key is not configured")
     departure_iata = _clean(departure_iata)
     arrival_iata = _clean(arrival_iata)
@@ -37,7 +39,7 @@ async def search_flights(
         raise FlightServiceError("Use three-letter IATA airport codes")
 
     params: dict[str, str | int] = {
-        "access_key": settings.aviationstack_api_key,
+        "access_key": key,
         "dep_iata": departure_iata,
         "arr_iata": arrival_iata,
         "limit": max(1, min(limit, 25)),

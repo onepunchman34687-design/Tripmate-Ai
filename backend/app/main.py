@@ -318,6 +318,7 @@ async def flight_search(
     arrival_iata: str = Query(min_length=3, max_length=3),
     flight_date: date | None = None,
     limit: int = Query(default=10, ge=1, le=25),
+    x_aviationstack_api_key: str | None = Header(default=None, alias="X-AviationStack-Api-Key"),
 ):
     """Look up schedule and status from AviationStack. No fares are returned."""
     try:
@@ -327,6 +328,7 @@ async def flight_search(
             arrival_iata=arrival_iata,
             flight_date=flight_date.isoformat() if flight_date else None,
             limit=limit,
+            api_key=x_aviationstack_api_key,
         )
     except FlightServiceError as exc:
         raise HTTPException(status_code=503 if "not configured" in str(exc) else 502, detail=str(exc)) from exc
@@ -336,10 +338,11 @@ async def flight_search(
 async def travel_research(
     query: str = Query(min_length=3, max_length=200),
     max_results: int = Query(default=5, ge=1, le=10),
+    x_tavily_api_key: str | None = Header(default=None, alias="X-Tavily-Api-Key"),
 ):
     """Research a destination or hotels with Tavily. No live rates are returned."""
     try:
-        return await research_travel(settings, query, max_results=max_results)
+        return await research_travel(settings, query, max_results=max_results, api_key=x_tavily_api_key)
     except ResearchServiceError as exc:
         raise HTTPException(status_code=503 if "not configured" in str(exc) else 502, detail=str(exc)) from exc
 
