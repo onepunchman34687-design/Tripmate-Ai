@@ -1,14 +1,20 @@
-import { ArrowUpRight, Heart, MapPin, Search } from 'lucide-react'
+import { ArrowUpRight, Search } from 'lucide-react'
+import CuratedPlaceCard from './CuratedPlaceCard'
+import { useMemo, useState } from 'react'
 import { useDestinationSearch } from '../lib/destinationSearch'
 import type { DestinationResult } from '../lib/destinationSearch'
 import type { Place } from '../types/travel'
+import { PREFERENCE_CATEGORIES, PREFERENCE_PLACES } from '../data/preferencePlaces'
 
 export type CuratedPlace = {
   name: string
   region: string
+  state: string
+  states?: string[]
   type: string
   image: string
   days: string
+  nearby: string[]
 }
 
 type Props = {
@@ -19,11 +25,40 @@ type Props = {
   onExplore: (name: string, place: Place | null) => void
   saved: string[]
   onToggleSaved: (name: string) => void
+  showSearch?: boolean
+  showStateFilter?: boolean
+  onExploreAll?: () => void
+  carousel?: boolean
+  preferenceMode?: boolean
 }
 
-export default function DestinationExplorer({ curated, query, onQueryChange, onPlan, onExplore, saved, onToggleSaved }: Props) {
+export default function DestinationExplorer({ curated, query, onQueryChange, onPlan, onExplore, saved, onToggleSaved, showSearch = true, showStateFilter = false, onExploreAll, carousel = false, preferenceMode = false }: Props) {
+  const [selectedCategories, setSelectedCategories] = useState<string[]>([...PREFERENCE_CATEGORIES])
+  const [page, setPage] = useState(0)
   const { status, results, error, retry, attribution } = useDestinationSearch(query, true)
   const hasQuery = query.trim().length >= 3
+  const [stateFilter, setStateFilter] = useState('all')
+  const baseCurated: CuratedPlace[] = preferenceMode
+    ? PREFERENCE_PLACES
+        .filter(place => selectedCategories.includes(place.category))
+        .map(place => ({
+          name: place.name,
+          region: place.location,
+          state: place.states[0] ?? '',
+          states: place.states,
+          type: place.category,
+          image: `https://picsum.photos/seed/${encodeURIComponent(place.name)}/600/400`,
+          days: '',
+          nearby: [],
+        }))
+    : curated
+  const states = useMemo(() => Array.from(new Set(baseCurated.flatMap(place => place.states && place.states.length ? place.states : [place.state]))).sort(), [baseCurated])
+  const placeStates = (place: CuratedPlace) => place.states && place.states.length ? place.states : [place.state]
+  const filteredCurated = stateFilter === 'all' ? baseCurated : baseCurated.filter(place => placeStates(place).includes(stateFilter))
+  const pageSize = 3
+  const maxPage = Math.max(0, Math.ceil(filteredCurated.length / pageSize) - 1)
+  const safePage = Math.min(page, maxPage)
+
 
   return (
     <section id="discover" className="discover section-shell">
@@ -34,6 +69,7 @@ export default function DestinationExplorer({ curated, query, onQueryChange, onP
         </div>
       </div>
 
+      {showSearch && (
       <form
         className="discover-search"
         role="search"
@@ -56,8 +92,9 @@ export default function DestinationExplorer({ curated, query, onQueryChange, onP
           separate editorial content.
         </p>
       </form>
+      )}
 
-      {hasQuery && (
+      {hasQuery && showSearch && (
         <section className="search-results" aria-label="Destination search results">
           {status === 'loading' && (
             <p className="search-status" role="status">
@@ -115,43 +152,109 @@ export default function DestinationExplorer({ curated, query, onQueryChange, onP
         </section>
       )}
 
-      <div className="curated-heading">
-        <span className="eyebrow">CURATED INSPIRATION</span>
-        <p>Editorial picks to start ideas. These are not live search results and have no verified prices or availability.</p>
+      <div className="curated-heading-row">
+        <div className="curated-heading">
+          <span className="eyebrow">CURATED INSPIRATION</span>
+          <p>Editorial picks to start ideas. These are not live search results and have no verified prices or availability.</p>
+        </div>
+        {onExploreAll && (
+          <button type="button" className="button button-dark" onClick={onExploreAll}>
+            Explore all places <ArrowUpRight size={14} aria-hidden="true" />
+          </button>
+        )}
       </div>
 
-      <div className="destination-grid curated-grid">
-        {curated.map((place, index) => (
-          <article className={`destination-card card-${index}`} key={place.name}>
-            <div className="card-image" style={{ backgroundImage: `url(${place.image})` }} />
-            <span className="card-number">0{index + 1}</span>
-            <button
-              className={saved.includes(place.name) ? 'save-place is-saved' : 'save-place'}
-              aria-label={`${saved.includes(place.name) ? 'Remove' : 'Save'} ${place.name}`}
-              onClick={() => onToggleSaved(place.name)}
-            >
-              <Heart size={17} fill={saved.includes(place.name) ? 'currentColor' : 'none'} />
-            </button>
-            <div className="card-overlay" />
-            <div className="card-info">
-              <span>{place.type}</span>
-              <h3>{place.name}</h3>
-              <p>
-                <MapPin size={13} /> {place.region}
-              </p>
-              <button className="destination-detail-action" onClick={() => onExplore(place.name, null)}>
-                Explore map &amp; weather
+      {preferenceMode && (
+        <div className="preference-row">
+          <span className="preference-label">Preferences</span>
+          <div className="preference-chips">
+            {PREFERENCE_CATEGORIES.map(category => (
+              <button
+                type="button"
+                key={category}
+                className={selectedCategories.includes(category) ? 'preference-chip is-active' : 'preference-chip'}
+                onClick={() =>
+                  setSelectedCategories(prev =>
+                    prev.includes(category)
+                      ? prev.filter(item => item !== category)
+                      : [...prev, category]
+                  )
+                }
+              >
+                {category}
               </button>
-              <div className="card-bottom">
-                <small>{place.days}</small>
-                <button aria-label={`Plan trip to ${place.name}`} onClick={() => onPlan(place.name, null)}>
-                  <ArrowUpRight size={19} />
-                </button>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {showStateFilter && (
+        <div className="curated-filter-row">
+          <label htmlFor="curated-state-filter">Filter by state</label>
+          <select
+            id="curated-state-filter"
+            value={stateFilter}
+            onChange={event => setStateFilter(event.target.value)}
+          >
+            <option value="all">All states</option>
+            {states.map(state => (
+              <option key={state} value={state}>
+                {state}
+              </option>
+            ))}
+          </select>
+        </div>
+      )}
+
+      {carousel ? (
+        <div className="curated-carousel">
+          <div className="curated-carousel-track" style={{ transform: `translateX(-${safePage * 100}%)` }}>
+            {Array.from({ length: maxPage + 1 }).map((_, pageIndex) => (
+              <div className="curated-carousel-page" key={pageIndex}>
+                {filteredCurated
+                  .slice(pageIndex * pageSize, pageIndex * pageSize + pageSize)
+                  .map((place, j) => {
+                    const index = pageIndex * pageSize + j
+                    return (
+                      <CuratedPlaceCard
+                        key={`${place.region}-${place.name}-${place.type}-${index}`}
+                        place={place}
+                        index={index}
+                        saved={saved}
+                        onToggleSaved={onToggleSaved}
+                        onExplore={onExplore}
+                        onPlan={onPlan}
+                      />
+                    )
+                  })}
               </div>
-            </div>
-          </article>
-        ))}
-      </div>
+            ))}
+          </div>
+          <div className="curated-carousel-controls">
+            <button type="button" disabled={safePage === 0} onClick={() => setPage(Math.max(0, safePage - 1))}>
+              Previous
+            </button>
+            <span>{safePage + 1} / {maxPage + 1}</span>
+            <button type="button" disabled={safePage === maxPage} onClick={() => setPage(Math.min(maxPage, safePage + 1))}>
+              Next
+            </button>
+          </div>
+        </div>
+      ) : (
+        <div className="destination-grid curated-grid">
+          {filteredCurated.map((place, index) => (
+            <CuratedPlaceCard
+              key={`${place.region}-${place.name}-${place.type}-${index}`}
+              place={place}
+              index={index}
+              saved={saved}
+              onToggleSaved={onToggleSaved}
+              onExplore={onExplore}
+              onPlan={onPlan}
+            />
+          ))}
+        </div>
+      )}
     </section>
   )
 }

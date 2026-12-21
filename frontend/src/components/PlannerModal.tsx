@@ -325,6 +325,8 @@ export default function PlannerModal({
             startDate={trip.start}
             endDate={trip.end}
             travellers={trip.travellers}
+            latitude={trip.destinationCoords?.latitude}
+            longitude={trip.destinationCoords?.longitude}
           />
         )}
 

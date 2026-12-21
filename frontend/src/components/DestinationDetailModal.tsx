@@ -113,7 +113,7 @@ export default function DestinationDetailModal({
               startDate={startDate}
               endDate={endDate}
             />
-            <DestinationHotels destination={name} region={place.label || name} startDate={startDate} endDate={endDate} travellers={travellers} />
+            <DestinationHotels destination={name} region={place.label || name} startDate={startDate} endDate={endDate} travellers={travellers} latitude={place.latitude} longitude={place.longitude} />
             <p className="map-attribution-note">
               Map and place data © OpenStreetMap contributors. Weather by Open-Meteo. Photos by Wikimedia Commons contributors when available. Nearby places, weather, and photos can be unavailable without affecting trip saving.
             </p>

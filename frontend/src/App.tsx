@@ -34,19 +34,11 @@ import { formatMoney } from './lib/format'
 import { hasErrors, tripDays, validateTripDraft } from './lib/validation'
 import { supabase } from './lib/supabase'
 import type { BudgetEstimate, ItineraryProposal, Place, Trip, TripDraft } from './types/travel'
-import jaipurImage from './assets/destination-jaipur.jpg'
-import manaliImage from './assets/destination-manali.jpg'
-import goaImage from './assets/destination-goa.jpg'
-import udaipurImage from './assets/destination-udaipur.jpg'
+import { CURATED_PLACES } from './data/curatedPlaces'
 import './App.css'
 import './planning.css'
 
-const curated: CuratedPlace[] = [
-  { name: 'Jaipur', region: 'Rajasthan, India', type: 'Culture & heritage', image: jaipurImage, days: '3–4 days' },
-  { name: 'Manali', region: 'Himachal Pradesh, India', type: 'Mountains & adventure', image: manaliImage, days: '4–6 days' },
-  { name: 'Goa', region: 'India', type: 'Beach & slow travel', image: goaImage, days: '4–5 days' },
-  { name: 'Udaipur', region: 'Rajasthan, India', type: 'Lakes & culture', image: udaipurImage, days: '2–3 days' },
-]
+const curated: CuratedPlace[] = CURATED_PLACES
 
 function emptyDraft(): TripDraft {
   return {
@@ -78,6 +70,7 @@ function App() {
   const [apiOpen, setApiOpen] = useState(false)
   const [aiSettings, setAiSettings] = useState<AiSettings>(readAiSettings)
   const [detail, setDetail] = useState<{ name: string; place: Place | null } | null>(null)
+  const [exploreOpen, setExploreOpen] = useState(false)
   const [user, setUser] = useState<User | null>(null)
   const [editingTripId, setEditingTripId] = useState<string | null>(null)
   const [trips, setTrips] = useState<Trip[]>(readLocalTrips)
@@ -522,7 +515,39 @@ function App() {
           onToggleSaved={toggleSaved}
           onPlan={(destination, place) => startNewTrip(destination, place)}
           onExplore={(name, place) => setDetail({ name, place })}
+          onExploreAll={() => setExploreOpen(true)}
+                        carousel={true}
+              showStateFilter={false}
         />
+
+        {exploreOpen && (
+          <div className="places-portal" role="dialog" aria-modal="true" aria-label="All places">
+            <div className="places-portal-header">
+              <h2>All places</h2>
+              <button type="button" className="button button-ghost" onClick={() => setExploreOpen(false)}>
+                Close
+              </button>
+            </div>
+            <DestinationExplorer
+              curated={curated}
+              query={query}
+              onQueryChange={setQuery}
+              saved={saved}
+              onToggleSaved={toggleSaved}
+              onPlan={(destination, place) => {
+                startNewTrip(destination, place)
+                setExploreOpen(false)
+              }}
+              onExplore={(name, place) => {
+                setDetail({ name, place })
+                setExploreOpen(false)
+              }}
+              showSearch={false}
+              showStateFilter={true}
+              preferenceMode={true}
+            />
+          </div>
+        )}
 
         <section className="manifesto">
           <div className="manifesto-photo" />
