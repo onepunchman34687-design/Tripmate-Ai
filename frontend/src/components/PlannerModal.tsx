@@ -6,6 +6,7 @@ import DestinationSearch from './DestinationSearch'
 import ItineraryView from './ItineraryView'
 import TravelSearchLinks from './TravelSearchLinks'
 import DestinationHotels from './DestinationHotels'
+import FlightOptions from './FlightOptions'
 import TripMap from './TripMap'
 import { CURRENCIES, TRAVEL_STYLES } from '../types/travel'
 import type { BudgetEstimate, ItineraryProposal, TripDraft } from '../types/travel'
@@ -317,6 +318,8 @@ export default function PlannerModal({
             </p>
           </section>
         )}
+
+        {trip.from.trim() && trip.destination.trim() && <FlightOptions trip={trip} />}
 
         {trip.destination.trim() && (
           <DestinationHotels
