@@ -7,6 +7,8 @@ import ItineraryView from './ItineraryView'
 import TravelSearchLinks from './TravelSearchLinks'
 import DestinationHotels from './DestinationHotels'
 import FlightOptions from './FlightOptions'
+import TravelResearch from './TravelResearch'
+import PlannerCheckpoint from './PlannerCheckpoint'
 import TripMap from './TripMap'
 import { CURRENCIES, TRAVEL_STYLES } from '../types/travel'
 import type { BudgetEstimate, ItineraryProposal, TripDraft } from '../types/travel'
@@ -320,6 +322,8 @@ export default function PlannerModal({
         )}
 
         {trip.from.trim() && trip.destination.trim() && <FlightOptions trip={trip} />}
+        {trip.from.trim() && trip.destination.trim() && <TravelResearch trip={trip} />}
+        <PlannerCheckpoint trip={trip} onRestore={onTripChange} />
 
         {trip.destination.trim() && (
           <DestinationHotels
