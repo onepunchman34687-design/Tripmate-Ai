@@ -5,7 +5,7 @@ TripMate AI turns a travel brief into a day-by-day plan, a rough budget, nearby 
 Stack:
 
 - Frontend: React, TypeScript, Vite, Leaflet.
-- Backend: FastAPI, Pydantic, httpx.
+- Backend: FastAPI, Pydantic, httpx, LangGraph, LangChain, Jinja2.
 - AI: Groq LLM, with optional Google Cloud Vertex AI.
 - Flight data: AviationStack (schedule and status only).
 - Travel research: Tavily.

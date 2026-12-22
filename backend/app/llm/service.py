@@ -7,6 +7,7 @@ from ..services import calculate_budget
 from .base import AIConfigurationError, AIServiceError, LLMProvider, ProviderError, trip_duration
 from .groq import GroqProvider
 from .vertex import VertexAIProvider, load_vertex_credentials
+from .workflow import run_itinerary_graph
 
 logger = logging.getLogger(__name__)
 
@@ -126,7 +127,9 @@ async def generate_itinerary(
         if providers is not None
         else configured_providers(settings, groq_key=groq_key)
     )
-    return await ItineraryService(active).generate(trip, focus_day=focus_day)
+    if not active:
+        raise AIConfigurationError("No Groq API key is configured")
+    return await run_itinerary_graph(active, trip, focus_day=focus_day)
 
 
 __all__ = ["AIConfigurationError", "AIServiceError", "ItineraryService", "configured_providers", "generate_itinerary"]

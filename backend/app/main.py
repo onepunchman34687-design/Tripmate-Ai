@@ -1,9 +1,11 @@
 import logging
 from datetime import date, datetime, timedelta, timezone
+from pathlib import Path
 from urllib.parse import quote, urlencode
 
-from fastapi import FastAPI, Header, HTTPException, Query
+from fastapi import FastAPI, Header, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel, Field, model_validator
 
 from .config import get_settings
@@ -18,6 +20,7 @@ from .services import calculate_budget
 logger = logging.getLogger(__name__)
 
 settings = get_settings()
+templates = Jinja2Templates(directory=str(Path(__file__).resolve().parent.parent / "templates"))
 app = FastAPI(
     title=settings.app_name,
     version=settings.app_version,
@@ -139,6 +142,12 @@ def _travel_search_links(request: TravelSearchRequest, current_settings) -> dict
 @app.post("/api/travel/search-links")
 def travel_search_links(request: TravelSearchRequest):
     return _travel_search_links(request, settings)
+
+
+@app.get("/plan")
+def plan_page(request: Request):
+    """Small Jinja2-rendered page for the planner API."""
+    return templates.TemplateResponse("plan.html", {"request": request})
 
 
 @app.get("/api/health")

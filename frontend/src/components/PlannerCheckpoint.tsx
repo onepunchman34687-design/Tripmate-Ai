@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Save } from 'lucide-react'
 import { apiJson } from '../lib/api'
 import type { TripDraft } from '../types/travel'
@@ -19,14 +19,9 @@ export default function PlannerCheckpoint({
   trip: TripDraft
   onRestore: (trip: TripDraft) => void
 }) {
-  const [threadId, setThreadId] = useState('')
+  const [threadId, setThreadId] = useState(() => window.localStorage.getItem('tripmate.threadId') || '')
   const [status, setStatus] = useState('')
   const [error, setError] = useState('')
-
-  useEffect(() => {
-    const stored = window.localStorage.getItem('tripmate.threadId')
-    if (stored) setThreadId(stored)
-  }, [])
 
   async function save() {
     const id = threadId.trim() || crypto.randomUUID()

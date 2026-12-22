@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>TripMate AI Plan</title>
+  <style>
+    body { font-family: Arial, sans-serif; max-width: 720px; margin: 2rem auto; padding: 0 1rem; }
+    label { display: block; margin-top: 1rem; }
+    input, select { width: 100%; padding: .5rem; }
+    button { margin-top: 1rem; padding: .6rem 1rem; }
+    #result { margin-top: 2rem; white-space: pre-wrap; }
+  </style>
+</head>
+<body>
+  <h1>TripMate AI</h1>
+  <p>Simple HTML form rendered with Jinja2. TripMate does not check live prices.</p>
+  <form id="plan-form">
+    <label>Origin<input name="origin" required></label>
+    <label>Destination<input name="destination" required></label>
+    <label>Start date<input type="date" name="start_date"></label>
+    <label>End date<input type="date" name="end_date"></label>
+    <label>Travellers<input type="number" name="travellers" value="1" min="1"></label>
+    <label>Budget<input type="number" name="budget" value="20000" min="1"></label>
+    <label>Currency
+      <select name="currency"><option>INR</option><option>USD</option><option>EUR</option><option>GBP</option></select>
+    </label>
+    <label>Style
+      <select name="style">
+        <option>Balanced</option><option>Budget</option><option>Comfort</option>
+      </select>
+    </label>
+    <button type="submit">Generate plan</button>
+  </form>
+  <div id="result"></div>
+  <script>
+    document.getElementById('plan-form').addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const form = new FormData(event.target);
+      const payload = Object.fromEntries(form.entries());
+      payload.travellers = Number(payload.travellers);
+      payload.budget = Number(payload.budget);
+      if (!payload.start_date) delete payload.start_date;
+      if (!payload.end_date) delete payload.end_date;
+      const response = await fetch('/api/planner/itineraries', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      const data = await response.json();
+      document.getElementById('result').textContent = JSON.stringify(data, null, 2);
+    });
+  </script>
+</body>
+</html>
