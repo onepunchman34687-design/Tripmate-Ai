@@ -46,8 +46,14 @@ export default function FlightOptions({ trip }: { trip: TripDraft }) {
     setResult(null)
     try {
       const settings = readAiSettings()
+      const params = new URLSearchParams({
+        departure_iata: departure,
+        arrival_iata: arrival,
+        limit: '8',
+      })
+      if (flightDate) params.set('flight_date', flightDate)
       const data = await apiJson<FlightResponse>(
-        `/api/flights/search?departure_iata=${departure}&arrival_iata=${arrival}&flight_date=${encodeURIComponent(flightDate || '')}&limit=8`,
+        `/api/flights/search?${params.toString()}`,
         { headers: { 'Content-Type': 'application/json', ...aiRequestHeaders(settings) } },
         15000,
       )
