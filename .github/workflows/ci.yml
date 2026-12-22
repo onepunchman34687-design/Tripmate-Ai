@@ -23,6 +23,15 @@ jobs:
           cd backend
           python -m pytest -q
 
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build backend image
+        run: docker build -t tripmate-backend ./backend
+      - name: Build frontend image
+        run: docker build -t tripmate-frontend ./frontend
+
   frontend:
     runs-on: ubuntu-latest
     steps:
