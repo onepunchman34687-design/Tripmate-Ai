@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { ArrowRight, CalendarDays, MapPin, X } from 'lucide-react'
 import DestinationHotels from './DestinationHotels'
+import DestinationTransport from './DestinationTransport'
 import TravelSearchLinks from './TravelSearchLinks'
 import { apiJson, messageForApiError } from '../lib/api'
 import { formatMoney } from '../lib/format'
@@ -224,6 +225,7 @@ export default function BookingModal({ name, region, trip, onGenerateItinerary, 
         ) : (
           <p className="destination-detail-note">Enter your starting city to load travel search links for this route.</p>
         )}
+        <DestinationTransport destination={name} origin={origin.trim()} />
         <DestinationHotels
           destination={name}
           region={region}

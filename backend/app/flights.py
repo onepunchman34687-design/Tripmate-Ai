@@ -83,6 +83,51 @@ def nearest_airport(latitude: float, longitude: float, hint: str = "") -> dict:
     }
 
 
+def nearby_airports(latitude: float, longitude: float, hint: str = "", limit: int = 3) -> list[dict]:
+    """Return the nearest scheduled-service airports with an IATA code, nearest first.
+
+    Airports that match the place hint (within 250 km) come before other nearby
+    airports so that a city is not listed with a distant airport first.
+    """
+    rows = _airport_rows()
+    if not rows:
+        raise FlightServiceError("Airport reference data is not available")
+    hint_key = " ".join(hint.split()).casefold()
+    candidates: list[tuple[float, tuple]] = []
+    for row in rows:
+        distance = _distance_km(latitude, longitude, float(row[3]), float(row[4]))
+        candidates.append((distance, row))
+    candidates.sort(key=lambda item: item[0])
+
+    def matches_hint(distance: float, row: tuple) -> bool:
+        city_key = str(row[2]).casefold()
+        name_key = str(row[1]).casefold()
+        return bool(hint_key) and distance <= 250 and bool(city_key) and (
+            city_key == hint_key
+            or (len(city_key) >= 4 and city_key in hint_key)
+            or hint_key in name_key
+        )
+
+    matched = [item for item in candidates if matches_hint(item[0], item[1])]
+    rest = [item for item in candidates if not matches_hint(item[0], item[1])]
+    chosen = (matched + rest)[: max(1, min(limit, 5))]
+    results = []
+    for distance, row in chosen:
+        iata, name, city, lat, lon, country = row
+        results.append(
+            {
+                "iata": iata,
+                "name": name,
+                "city": city,
+                "country": country,
+                "latitude": float(lat),
+                "longitude": float(lon),
+                "distance_km": round(distance, 1),
+            }
+        )
+    return results
+
+
 async def search_flights(
     settings: Settings,
     *,

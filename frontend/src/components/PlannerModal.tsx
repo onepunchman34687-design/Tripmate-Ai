@@ -6,6 +6,7 @@ import DestinationSearch from './DestinationSearch'
 import ItineraryView from './ItineraryView'
 import TravelSearchLinks from './TravelSearchLinks'
 import DestinationHotels from './DestinationHotels'
+import DestinationTransport from './DestinationTransport'
 import FlightOptions from './FlightOptions'
 import TravelResearch from './TravelResearch'
 import PlannerCheckpoint from './PlannerCheckpoint'
@@ -324,6 +325,15 @@ export default function PlannerModal({
         {trip.from.trim() && trip.destination.trim() && <FlightOptions trip={trip} />}
         {trip.from.trim() && trip.destination.trim() && <TravelResearch trip={trip} />}
         <PlannerCheckpoint trip={trip} onRestore={onTripChange} />
+
+        {trip.destination.trim() && (
+          <DestinationTransport
+            destination={trip.destination}
+            origin={trip.from}
+            latitude={trip.destinationCoords?.latitude}
+            longitude={trip.destinationCoords?.longitude}
+          />
+        )}
 
         {trip.destination.trim() && (
           <DestinationHotels

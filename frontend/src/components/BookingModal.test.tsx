@@ -12,6 +12,7 @@ vi.mock('../lib/api', () => ({
 }))
 
 vi.mock('./DestinationHotels', () => ({ default: () => null }))
+vi.mock('./DestinationTransport', () => ({ default: () => null }))
 
 vi.mock('./TravelSearchLinks', () => ({
   default: ({ trip }: { trip: TripDraft }) => (

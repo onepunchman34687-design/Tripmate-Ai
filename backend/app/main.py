@@ -401,6 +401,19 @@ async def nearest_airport_lookup(
     }
 
 
+@app.get("/api/destinations/transport")
+async def destination_transport_options(
+    q: str = Query(min_length=2, max_length=120),
+    origin: str = Query(default="", max_length=100),
+    latitude: float | None = Query(default=None, ge=-90, le=90),
+    longitude: float | None = Query(default=None, ge=-180, le=180),
+):
+    """Find nearby airports and railway stations for a destination with external links."""
+    from .transport import destination_transport
+
+    return await destination_transport(q, settings, origin=origin, latitude=latitude, longitude=longitude)
+
+
 @app.get("/api/research/travel")
 async def travel_research(
     query: str = Query(min_length=3, max_length=200),

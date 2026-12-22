@@ -310,6 +310,63 @@ def test_nearest_airport_lookup_rejects_half_coordinates():
     assert response.status_code == 422
 
 
+def test_destination_transport_lists_airports_and_railway_with_external_links(monkeypatch):
+    from app import transport
+
+    async def mocked_stations(latitude, longitude, _settings, radius_meters=transport.RAILWAY_RADIUS_METERS):
+        assert (round(latitude, 3), round(longitude, 3)) == (15.299, 74.124)
+        return [
+            {
+                "name": "Madgaon Junction",
+                "latitude": 15.271,
+                "longitude": 73.958,
+                "distance_km": 18.5,
+                "osm_url": "https://www.openstreetmap.org/node/1",
+            }
+        ]
+
+    monkeypatch.setattr(transport, "railway_stations", mocked_stations)
+    response = client.get(
+        "/api/destinations/transport",
+        params={"q": "Goa", "origin": "Pune", "latitude": 15.299, "longitude": 74.124},
+    )
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["booking_completed"] is False
+    assert payload["links_are_external"] is True
+    assert payload["airports"][0]["iata"] == "GOI"
+    assert payload["airports"][0]["book_url"].startswith("https://www.google.com/travel/flights")
+    assert "Pune" in payload["airports"][0]["book_url"] or "GOI" in payload["airports"][0]["book_url"]
+    station = payload["railway_stations"][0]
+    assert station["name"] == "Madgaon Junction"
+    assert station["book_url"].startswith("https://www.irctc.co.in/")
+    assert "Pune to Goa" in station["book_note"]
+
+
+def test_destination_transport_keeps_airports_when_railway_data_fails(monkeypatch):
+    from fastapi import HTTPException
+    from app import transport
+
+    async def broken_stations(latitude, longitude, _settings, radius_meters=transport.RAILWAY_RADIUS_METERS):
+        raise HTTPException(status_code=503, detail="Railway station data is temporarily unavailable")
+
+    monkeypatch.setattr(transport, "railway_stations", broken_stations)
+    response = client.get(
+        "/api/destinations/transport",
+        params={"q": "Goa", "latitude": 15.299, "longitude": 74.124},
+    )
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["airports"]
+    assert payload["railway_stations"] == []
+    assert "temporarily unavailable" in payload["railway_note"]
+
+
+def test_destination_transport_rejects_half_coordinates():
+    response = client.get("/api/destinations/transport", params={"q": "Goa", "latitude": 15.299})
+    assert response.status_code == 422
+
+
 def test_travel_research_reports_503_without_tavily_key(monkeypatch):
     from app import main
     from app.config import Settings
