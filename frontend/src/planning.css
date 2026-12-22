@@ -1285,6 +1285,98 @@
   font-size: 13px;
 }
 
+.booking-details {
+  margin: 16px 0 6px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--surface);
+}
+
+.booking-details h3 {
+  margin: 6px 0 10px;
+  font-family: var(--display);
+  font-size: 22px;
+}
+
+.booking-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 10px 12px;
+}
+
+.booking-fields label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 11px;
+  color: var(--ink-soft);
+}
+
+.booking-fields input {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--paper);
+  color: var(--ink);
+  font-size: 13px;
+}
+
+.booking-summary {
+  display: grid;
+  gap: 6px;
+  margin: 14px 0 0;
+}
+
+.booking-summary > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  font-size: 11px;
+}
+
+.booking-summary dt {
+  min-width: 64px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.booking-summary dd {
+  margin: 0;
+  color: var(--ink-soft);
+}
+
+.booking-estimate {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+  font-size: 11px;
+  color: var(--ink-soft);
+}
+
+.booking-estimate strong {
+  font-size: 15px;
+  color: var(--ink);
+}
+
+.booking-estimate small {
+  font-size: 9.5px;
+  color: var(--muted);
+}
+
+.booking-generate {
+  width: fit-content;
+  margin-top: 12px;
+}
+
+.travel-link-details {
+  color: var(--ink-soft) !important;
+}
+
 .destination-detail h2 {
   margin: 10px 0 12px;
   font-family: var(--display);

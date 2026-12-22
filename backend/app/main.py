@@ -10,7 +10,7 @@ from pydantic import BaseModel, Field, model_validator
 
 from .config import get_settings
 from .db import DatabaseUnavailable, delete_trip, get_checkpoint, list_trips, save_checkpoint, upsert_trip
-from .flights import FlightServiceError, search_flights
+from .flights import FlightServiceError, nearest_airport, search_flights
 from .llm import AIConfigurationError, AIServiceError, generate_itinerary
 from .llm.vertex import load_vertex_credentials
 from .research import ResearchServiceError, research_travel
@@ -37,7 +37,13 @@ app.add_middleware(
     allow_origin_regex=r"^http://(localhost|127\.0\.0\.1)(:\d+)?$" if use_local_dev_origin_regex else None,
     allow_credentials=True,
     allow_methods=["GET", "POST", "DELETE", "OPTIONS"],
-    allow_headers=["Authorization", "Content-Type", "X-Groq-Api-Key"],
+    allow_headers=[
+        "Authorization",
+        "Content-Type",
+        "X-Groq-Api-Key",
+        "X-AviationStack-Api-Key",
+        "X-Tavily-Api-Key",
+    ],
     max_age=600,
 )
 
@@ -69,6 +75,16 @@ def _travel_search_links(request: TravelSearchRequest, current_settings) -> dict
     destination = request._clean(request.destination)
     has_dates = bool(request.start_date and request.end_date)
     dates = f" {request.start_date} to {request.end_date}" if has_dates else ""
+    date_span = f"{request.start_date} to {request.end_date}" if has_dates else "dates not selected"
+    nights = (request.end_date - request.start_date).days if has_dates else None
+    nights_word = "night" if nights == 1 else "nights"
+    guest_word = "guest" if request.travellers == 1 else "guests"
+    traveller_word = "traveller" if request.travellers == 1 else "travellers"
+    route_span = f"{origin} to {destination} · {date_span}"
+    stay_details = f"{destination} · {date_span}"
+    if nights is not None:
+        stay_details += f" ({nights} {nights_word})"
+    stay_details += f" · {request.travellers} {guest_word} · 1 room"
 
     hotel_params = {"ss": destination, "group_adults": request.travellers, "no_rooms": 1, "selected_currency": request.currency}
     if has_dates:
@@ -80,7 +96,7 @@ def _travel_search_links(request: TravelSearchRequest, current_settings) -> dict
         f"&origin={quote(origin)}&destination={quote(destination)}&travelmode=transit"
     )
 
-    def link(category: str, status: str, provider: str, url: str, *, note: str, **extra) -> dict:
+    def link(category: str, status: str, provider: str, url: str, *, note: str, details: str, **extra) -> dict:
         return {
             "category": category,
             "status": status,
@@ -88,6 +104,7 @@ def _travel_search_links(request: TravelSearchRequest, current_settings) -> dict
             "url": url,
             "external": True,
             "label": "External search" if status == "BOOKING_LINK" else "Directions only" if status == "DIRECTIONS" else "Unavailable",
+            "details": details,
             "availability_checked": False,
             "price_checked": False,
             "dates_included": has_dates and category in {"Hotels", "Flights"},
@@ -100,32 +117,38 @@ def _travel_search_links(request: TravelSearchRequest, current_settings) -> dict
         link(
             "Hotels", "BOOKING_LINK", "Booking.com",
             f"{current_settings.booking_hotels_url}?{urlencode(hotel_params)}",
+            details=stay_details,
             note="Opens a Booking.com search. Room types, prices, and availability are not checked by TripMate.",
         ),
         link(
             "Flights", "BOOKING_LINK", "Google Flights",
             f"{current_settings.google_flights_url}?q={flight_query}",
+            details=f"{route_span} · {request.travellers} {traveller_word}",
             note="Opens a Google Flights search. Fares and seats are not checked by TripMate.",
         ),
         link(
             "Buses", "BOOKING_LINK", "redBus",
             current_settings.redbus_url,
+            details=f"{route_span} · enter the route and date on redBus",
             note="Opens the redBus homepage. TripMate cannot confirm bus routes, seats, or fares.",
         ),
         link(
             "Trains", "UNAVAILABLE", "Indian Railways / IRCTC",
             current_settings.irctc_url,
+            details=f"{route_span} · check trains and runs on IRCTC",
             note="No authorized live rail data is connected. Use IRCTC or official enquiry for current information.",
             information_url=current_settings.indian_rail_enquiry_url,
         ),
         link(
             "Car rentals", "BOOKING_LINK", "Booking.com",
             current_settings.booking_cars_url,
+            details=f"Pick-up near {destination} · {date_span}",
             note="Opens a car rental search page. Vehicle availability and rates are not checked by TripMate.",
         ),
         link(
             "Local transit directions", "DIRECTIONS", "Google Maps",
             directions,
+            details=f"{route_span}",
             note="Opens directions between the trip locations. Schedules and fares are not checked by TripMate.",
         ),
     ]
@@ -341,6 +364,41 @@ async def flight_search(
         )
     except FlightServiceError as exc:
         raise HTTPException(status_code=503 if "not configured" in str(exc) else 502, detail=str(exc)) from exc
+
+
+@app.get("/api/flights/airport")
+async def nearest_airport_lookup(
+    q: str = Query(min_length=2, max_length=120),
+    latitude: float | None = Query(default=None, ge=-90, le=90),
+    longitude: float | None = Query(default=None, ge=-180, le=180),
+):
+    """Find the nearest scheduled-service airport for a trip place."""
+    if (latitude is None) != (longitude is None):
+        raise HTTPException(status_code=422, detail="Provide latitude and longitude together")
+    place = " ".join(q.split())
+    if latitude is None or longitude is None:
+        from .geo import search_places
+
+        try:
+            found = await search_places(place, settings)
+        except HTTPException as exc:
+            raise HTTPException(status_code=503, detail="Could not look up this place to find its airport.") from exc
+        results = found.get("results") or []
+        if not results:
+            raise HTTPException(status_code=404, detail=f"No mapped place was found for '{place}'. Enter a 3-letter airport code instead.")
+        latitude = float(results[0]["latitude"])
+        longitude = float(results[0]["longitude"])
+    try:
+        airport = nearest_airport(latitude, longitude, hint=place)
+    except FlightServiceError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    return {
+        "provider": "OurAirports airport reference",
+        "query": place,
+        "resolved_place": {"latitude": latitude, "longitude": longitude},
+        "airport": airport,
+        "note": "Nearest scheduled-service airport with an IATA code from the bundled OurAirports reference. Check the airport before booking.",
+    }
 
 
 @app.get("/api/research/travel")

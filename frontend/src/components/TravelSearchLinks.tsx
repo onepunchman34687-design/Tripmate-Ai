@@ -9,6 +9,7 @@ type TravelLink = {
   url: string
   information_url?: string
   label: string
+  details?: string
   note: string
   dates_included: boolean
   travellers_included: boolean
@@ -104,6 +105,7 @@ export default function TravelSearchLinks({ trip }: { trip: TripDraft }) {
               <div className="travel-link-item" key={item.category}>
                 <span>
                   <strong>{item.category}</strong>
+                  {item.details && <small className="travel-link-details">{item.details}</small>}
                   <small>
                     {item.label} · {item.provider}
                     {item.status === 'BOOKING_LINK' && !item.dates_included ? ' · dates not passed to provider' : ''}

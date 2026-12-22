@@ -194,8 +194,8 @@ function App() {
     setPlannerError('')
   }
 
-  async function generateItinerary(focusDay?: number) {
-    const errors = validateTripDraft(trip)
+  async function generateItinerary(focusDay?: number, draft: TripDraft = trip) {
+    const errors = validateTripDraft(draft)
     if (hasErrors(errors)) {
       setPlannerError('Fix the highlighted trip fields before generating an itinerary.')
       return
@@ -220,15 +220,15 @@ function App() {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', ...headers },
           body: JSON.stringify({
-            origin: trip.from.trim(),
-            destination: trip.destination.trim(),
-            start_date: trip.start || null,
-            end_date: trip.end || null,
-            travellers: trip.travellers,
-            budget: trip.budget,
-            currency: trip.currency,
-            style: trip.style,
-            interests: splitInterests(trip.interests),
+            origin: draft.from.trim(),
+            destination: draft.destination.trim(),
+            start_date: draft.start || null,
+            end_date: draft.end || null,
+            travellers: draft.travellers,
+            budget: draft.budget,
+            currency: draft.currency,
+            style: draft.style,
+            interests: splitInterests(draft.interests),
             focus_day: focusDay ?? null,
           }),
         },
@@ -245,7 +245,7 @@ function App() {
       showNotice(
         focusDay
           ? `Day ${focusDay} suggestions refreshed. Your edits on other days were kept. Check details before travel.`
-          : `${trip.destination} itinerary ready. These are AI suggestions, not verified facts.`,
+          : `${draft.destination} itinerary ready. These are AI suggestions, not verified facts.`,
       )
     } catch (error) {
       const message = messageForApiError(error, 'The itinerary service failed. Please retry.')
@@ -338,6 +338,18 @@ function App() {
       setPlannerOpen(false)
       setProposal(null)
     }
+  }
+
+  function generateItineraryFromBooking(draft: TripDraft) {
+    setEditingTripId(null)
+    setProposal(null)
+    setDayErrors({})
+    setPlannerError('')
+    setRegeneratingDay(null)
+    setTrip(draft)
+    setBooking(null)
+    setPlannerOpen(true)
+    void generateItinerary(undefined, draft)
   }
 
   function toggleSaved(name: string) {
@@ -701,7 +713,13 @@ function App() {
         />
       )}
       {booking && (
-        <BookingModal name={booking.name} region={booking.region} trip={trip} onClose={() => setBooking(null)} />
+        <BookingModal
+          name={booking.name}
+          region={booking.region}
+          trip={trip}
+          onGenerateItinerary={generateItineraryFromBooking}
+          onClose={() => setBooking(null)}
+        />
       )}
       {detail && (
         <DestinationDetailModal

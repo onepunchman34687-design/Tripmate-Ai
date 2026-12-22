@@ -236,6 +236,80 @@ def test_flight_search_reports_503_without_aviationstack_key(monkeypatch):
     assert "AviationStack" in response.json()["detail"]
 
 
+def test_flight_search_retries_without_rejected_date(monkeypatch):
+    import httpx
+    from app import flights, main
+    from app.config import Settings
+
+    calls = []
+
+    class FakeResponse:
+        def __init__(self, status_code, payload):
+            self.status_code = status_code
+            self._payload = payload
+
+        def raise_for_status(self):
+            if self.status_code >= 400:
+                request = httpx.Request("GET", "https://example.test")
+                raise httpx.HTTPStatusError("error", request=request, response=httpx.Response(self.status_code, request=request))
+
+        def json(self):
+            return self._payload
+
+    class FakeClient:
+        def __init__(self, *args, **kwargs):
+            pass
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *args):
+            return False
+
+        async def get(self, url, params=None):
+            calls.append(dict(params or {}))
+            if "flight_date" in (params or {}):
+                return FakeResponse(403, {"error": {"message": "restricted"}})
+            return FakeResponse(200, {"data": [{
+                "flight_date": "2026-12-22",
+                "flight_status": "scheduled",
+                "departure": {"iata": "PNQ", "scheduled": "2026-12-22T08:00:00+00:00"},
+                "arrival": {"iata": "DEL"},
+                "airline": {"name": "IndiGo"},
+                "flight": {"iata": "6E 100"},
+            }]})
+
+    monkeypatch.setattr(flights.httpx, "AsyncClient", FakeClient)
+    monkeypatch.setattr(main, "settings", Settings(_env_file=None, aviationstack_api_key="test-key"))
+    response = client.get("/api/flights/search", params={"departure_iata": "PNQ", "arrival_iata": "DEL", "flight_date": "2027-01-10"})
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["count"] == 1
+    assert payload["date_restricted"] is True
+    assert payload["requested_flight_date"] == "2027-01-10"
+    assert payload["flight_date"] is None
+    assert "flight_date" not in calls[-1]
+
+
+def test_nearest_airport_lookup_uses_trip_coordinates():
+    response = client.get("/api/flights/airport", params={"q": "Mumbai", "latitude": 19.076, "longitude": 72.877})
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["airport"]["iata"] == "BOM"
+    assert payload["airport"]["distance_km"] < 25
+
+
+def test_nearest_airport_lookup_prefers_city_airport():
+    response = client.get("/api/flights/airport", params={"q": "New Delhi", "latitude": 28.6139, "longitude": 77.209})
+    assert response.status_code == 200
+    assert response.json()["airport"]["iata"] == "DEL"
+
+
+def test_nearest_airport_lookup_rejects_half_coordinates():
+    response = client.get("/api/flights/airport", params={"q": "Mumbai", "latitude": 19.076})
+    assert response.status_code == 422
+
+
 def test_travel_research_reports_503_without_tavily_key(monkeypatch):
     from app import main
     from app.config import Settings

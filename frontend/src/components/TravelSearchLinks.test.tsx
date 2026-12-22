@@ -16,6 +16,7 @@ vi.mock('../lib/api', () => ({
         provider: 'Booking.com',
         url: 'https://www.booking.com/searchresults.html?ss=Jaipur',
         label: 'External search',
+        details: 'Jaipur · 2027-01-10 to 2027-01-13 (3 nights) · 2 guests · 1 room',
         note: 'Opens a Booking.com search. Room types, prices, and availability are not checked by TripMate.',
         dates_included: false,
         travellers_included: true,
@@ -28,6 +29,7 @@ describe('TravelSearchLinks', () => {
   it('shows the not-checked explanation once and keeps the booking disclaimer', async () => {
     render(<TravelSearchLinks trip={draftFixture()} />)
     await waitFor(() => expect(screen.getByText('Hotels')).toBeTruthy())
+    expect(screen.getByText('Jaipur · 2027-01-10 to 2027-01-13 (3 nights) · 2 guests · 1 room')).toBeTruthy()
     const text = document.body.textContent ?? ''
     const phrase = 'has not checked prices, schedules, seats, rooms, or availability'
     expect(text.split(phrase).length - 1).toBe(1)
