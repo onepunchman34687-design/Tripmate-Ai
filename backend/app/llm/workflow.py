@@ -33,13 +33,16 @@ def build_itinerary_graph():
     return graph.compile()
 
 
+_GRAPH = build_itinerary_graph()
+
+
 async def run_itinerary_graph(
     providers: list[Any],
     trip: Any,
     *,
     focus_day: int | None = None,
 ) -> dict[str, Any]:
-    graph = build_itinerary_graph()
+    graph = _GRAPH
     state = await graph.ainvoke(
         {
             "trip": trip,
