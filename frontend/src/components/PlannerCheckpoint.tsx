@@ -4,9 +4,12 @@ import { apiJson } from '../lib/api'
 import type { TripDraft } from '../types/travel'
 
 type CheckpointResponse = {
-  thread_id: string
-  state: TripDraft
-  updated_at: string
+  storage: string
+  checkpoint: {
+    thread_id: string
+    state: TripDraft
+    updated_at: string
+  }
 }
 
 export default function PlannerCheckpoint({
@@ -35,8 +38,8 @@ export default function PlannerCheckpoint({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ thread_id: id, state: trip }),
       })
-      setThreadId(data.thread_id)
-      window.localStorage.setItem('tripmate.threadId', data.thread_id)
+      setThreadId(data.checkpoint.thread_id)
+      window.localStorage.setItem('tripmate.threadId', data.checkpoint.thread_id)
       setStatus('Session saved.')
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'Could not save session.')
@@ -49,8 +52,8 @@ export default function PlannerCheckpoint({
     setStatus('')
     try {
       const data = await apiJson<CheckpointResponse>(`/api/planner/checkpoints/${encodeURIComponent(threadId.trim())}`)
-      onRestore(data.state)
-      window.localStorage.setItem('tripmate.threadId', data.thread_id)
+      onRestore(data.checkpoint.state)
+      window.localStorage.setItem('tripmate.threadId', data.checkpoint.thread_id)
       setStatus('Session restored.')
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'Could not restore session.')
