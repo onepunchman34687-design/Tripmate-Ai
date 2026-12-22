@@ -147,7 +147,7 @@ def travel_search_links(request: TravelSearchRequest):
 @app.get("/plan")
 def plan_page(request: Request):
     """Small Jinja2-rendered page for the planner API."""
-    return templates.TemplateResponse("plan.html", {"request": request})
+    return templates.TemplateResponse(request, "plan.html")
 
 
 @app.get("/api/health")
