@@ -1475,6 +1475,25 @@
   }
 }
 
+/* ---------- Travel research snippets ---------- */
+.research-points {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 12px 0;
+  padding: 12px 14px 12px 30px;
+  list-style: disc outside;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  font-size: 11px;
+  line-height: 1.6;
+  color: var(--ink-soft);
+}
+
+.research-points li::marker {
+  color: var(--moss);
+}
 
 .destination-detail h2 {
   margin: 10px 0 12px;

@@ -18,6 +18,24 @@ type ResearchResponse = {
   disclaimer: string
 }
 
+const SNIPPET_MAX = 110
+
+function shortLine(text: string) {
+  const clean = text.replace(/#+/g, ' ').replace(/\s+/g, ' ').trim()
+  if (clean.length <= SNIPPET_MAX) return clean
+  const cut = clean.slice(0, SNIPPET_MAX)
+  const lastSpace = cut.lastIndexOf(' ')
+  return `${(lastSpace > 40 ? cut.slice(0, lastSpace) : cut).replace(/[,;:.\-–—]+$/, '')}…`
+}
+
+function snippetPoints(text: string, max = 5) {
+  return text
+    .split(/(?<=[.!?])\s+|\n+/)
+    .map(shortLine)
+    .filter(point => point.length > 12)
+    .slice(0, max)
+}
+
 export default function TravelResearch({ trip }: { trip: TripDraft }) {
   const [query, setQuery] = useState(`${trip.destination} hotels attractions travel tips`)
   const [loading, setLoading] = useState(false)
@@ -68,25 +86,36 @@ export default function TravelResearch({ trip }: { trip: TripDraft }) {
 
       {result && (
         <>
-          {result.answer && <p>{result.answer}</p>}
+          {result.answer && (
+            <ul className="research-points" aria-label="Travel research summary">
+              {snippetPoints(result.answer).map((point, index) => (
+                <li key={index}>{point}</li>
+              ))}
+            </ul>
+          )}
           {result.results.length === 0 ? (
             <p>No research results found.</p>
           ) : (
             <ul className="state-trip-places" aria-label="Travel research results">
-              {result.results.map((item, index) => (
-                <li key={`${item.url}-${index}`}>
-                  <div className="state-trip-place-body">
-                    {item.url ? (
-                      <a href={item.url} target="_blank" rel="noreferrer">
-                        <strong>{item.title || item.url}</strong>
-                      </a>
-                    ) : (
-                      <strong>{item.title || 'Result'}</strong>
-                    )}
-                    {item.content && <small>{item.content}</small>}
-                  </div>
-                </li>
-              ))}
+              {result.results.map((item, index) => {
+                const title = (item.title || item.url || 'Result').replace(/\s+/g, ' ').trim()
+                const snippet = shortLine(snippetPoints(item.content || '', 1)[0] || item.content || '')
+                const repeatsTitle = snippet.toLowerCase().startsWith(title.toLowerCase().replace(/…$/, ''))
+                return (
+                  <li key={`${item.url}-${index}`}>
+                    <div className="state-trip-place-body">
+                      {item.url ? (
+                        <a href={item.url} target="_blank" rel="noreferrer">
+                          <strong>{title}</strong>
+                        </a>
+                      ) : (
+                        <strong>{title}</strong>
+                      )}
+                      {snippet && !repeatsTitle && <small>{snippet}</small>}
+                    </div>
+                  </li>
+                )
+              })}
             </ul>
           )}
           <p className="estimate-source">{result.disclaimer}</p>
